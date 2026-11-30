@@ -174,6 +174,8 @@ list(
   oops/base/ObsLocalizations.h
   oops/base/ObsOperatorBase.h
   oops/base/ObsOperatorPert.h
+  oops/base/ObsRedistributor.cc
+  oops/base/ObsRedistributor.h
   oops/base/ObsSpaces.h
   oops/base/ObsVariables.cc
   oops/base/ObsVariables.h

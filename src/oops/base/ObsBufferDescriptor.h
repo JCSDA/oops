@@ -51,6 +51,15 @@ class ObsBufferDescriptor {
     return obsCounts_[jtask][jsm];
   }
 
+  /// \brief Number of observations for sampling method `jsm`, summed over all tasks.
+  size_t totalObs(const size_t jsm) const {
+    size_t total = 0;
+    for (const auto & perTask : obsCounts_) {
+      total += perTask[jsm];
+    }
+    return total;
+  }
+
   /// \brief Total number of values in task `jtask`'s buffer, across all sampling methods.
   /// \param varsizes_sm varsizes_sm[jsm] = total number of levels summed over the
   ///                    variables of sampling method `jsm`.

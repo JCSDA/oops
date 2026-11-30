@@ -23,6 +23,7 @@
 #include "oops/base/Increment.h"
 #include "oops/base/Locations.h"
 #include "oops/base/ObsBufferDescriptor.h"
+#include "oops/base/ObsRedistributor.h"
 #include "oops/base/State.h"
 #include "oops/base/TimeInterpolationAccumulator.h"
 #include "oops/base/Variables.h"
@@ -93,11 +94,11 @@ class GetValues : private util::ObjectCounter<GetValues<MODEL, OBS> > {
  private:
 /// time-interpolation helper: adds contribution from this time to running total
   void incInterpValues(const util::DateTime &, const std::vector<bool> &,
-                       int, int, const std::vector<double> &, std::vector<double> &);
-/// helpers to move between the per-sampling-method values_ot_sm_ and the per-task MPI buffers
+                       int, const std::vector<double> &, std::vector<double> &);
+/// helpers to move between the per-sampling-method values_sm_ and the per-task MPI buffers
   void allocateValues(const std::vector<size_t> &);
-  void packSendBuffers();
-  void unpackSendBuffers(const std::vector<size_t> &);
+  void packSendBuffers(const std::vector<std::vector<size_t>> &);
+  void unpackSendBuffers(const std::vector<std::vector<size_t>> &);
 
   const eckit::mpi::Comm & comm_;
   const int ntasks_;
@@ -127,25 +128,28 @@ class GetValues : private util::ObjectCounter<GetValues<MODEL, OBS> > {
   std::vector<size_t> varsizes_sm_;
   std::vector<size_t> linsizes_sm_;
 
-  // The overall interpolation matrix is broken up into sub-matrices, one per
-  // each obs-owning task (i.e., task the interpolation result will be sent to)
-  // per each sampling method. "Obs owning task" described by "ot" suffix.
-  std::vector<std::vector<std::unique_ptr<LocalInterpolator_>>> interp_ot_sm_;
-  // The obs times, grouped per each obs-owning task per each sampling method.
-  std::vector<std::vector<std::vector<util::DateTime>>> times_ot_sm_;
+  // Vector of interpolators with one interpolator per sampling method. The
+  // interpolation targets are the obs in this rank's subdomain. They are
+  // ordered in ascending task order from all obs-owning tasks. sendLayout_
+  // holds the per-task observation counts and describes the layout of the send
+  // buffers.
+  std::vector<std::unique_ptr<LocalInterpolator_>> interp_sm_;
+  // The obs times, per sampling method, in that same concatenated order.
+  std::vector<std::vector<util::DateTime>> times_sm_;
   // The obs indices, grouped per each obs-interpolating task (i.e., the task
   // owning the model subdomain in which the observation lies, or equivalently
   // the task from which the interpolation result will be sent) per each
   // sampling method. "Model owning task" described by "mt" suffix.
   std::vector<std::vector<std::vector<size_t>>> indices_mt_sm_;
 
-  // The interpolation results, per obs-owning task per sampling method. Each LocalInterpolator
-  // writes into its own vector in place on every time step; the vectors are concatenated into
-  // send_buffers_ (or split from it, for the adjoint) only once per window, at the MPI exchange.
-  std::vector<std::vector<std::vector<double>>> values_ot_sm_;
-  // Linear time interpolation needs each step's interpolated values separately from the running
-  // time-weighted sum in values_ot_sm_, so it interpolates into this persistent scratch instead.
-  std::vector<std::vector<std::vector<double>>> tinterp_scratch_ot_sm_;
+  // Interpolation results per sampling method, in the order above. These are
+  // updated in place each step. The results are split into send_buffers_ in
+  // finalize/finalizeTL, and joined back in finalizeAD.
+  std::vector<std::vector<double>> values_sm_;
+  // Linear time interpolation needs each step's interpolated values separately
+  // from the running time-weighted sum in values_sm_, so it interpolates into
+  // this persistent scratch instead.
+  std::vector<std::vector<double>> tinterp_scratch_sm_;
 
   // How the send and receive buffers are laid out, i.e. how many obs each task
   // holds for each sampling method. The two layouts use the two groupings of the
@@ -178,8 +182,8 @@ GetValues<MODEL, OBS>::GetValues(const eckit::Configuration & conf, const Geomet
     geovars_sm_(nsms_), linvars_sm_(nsms_),
     geolevels_sm_(nsms_), linlevels_sm_(nsms_),
     varsizes_sm_(nsms_), linsizes_sm_(nsms_),
-    interp_ot_sm_(ntasks_), times_ot_sm_(ntasks_),
-    indices_mt_sm_(ntasks_), values_ot_sm_(ntasks_), tinterp_scratch_ot_sm_(ntasks_),
+    interp_sm_(nsms_), times_sm_(nsms_),
+    indices_mt_sm_(ntasks_), values_sm_(nsms_), tinterp_scratch_sm_(nsms_),
     send_buffers_(), recv_buffers_(), send_reqs_(), recv_reqs_(),
     levelsTopDown_(geom.levelsAreTopDown())
 {
@@ -219,11 +223,7 @@ GetValues<MODEL, OBS>::GetValues(const eckit::Configuration & conf, const Geomet
   }
 
   for (int jtask = 0; jtask < ntasks_; ++jtask) {
-    interp_ot_sm_[jtask].resize(nsms_);
-    times_ot_sm_[jtask].resize(nsms_);
     indices_mt_sm_[jtask].resize(nsms_);
-    values_ot_sm_[jtask].resize(nsms_);
-    tinterp_scratch_ot_sm_[jtask].resize(nsms_);
   }
 
   const auto partitioner = LocalInterpolator_::makeTargetPartitioner(geom);
@@ -288,35 +288,34 @@ GetValues<MODEL, OBS>::GetValues(const eckit::Configuration & conf, const Geomet
   std::vector<std::vector<double>> coords_ot(ntasks_);
   comm_.allToAll(coords_mt, coords_ot);
 
-  // Setup interpolators
-  for (int jtask = 0; jtask < ntasks_; ++jtask) {
-    size_t ii = 0;
-    for (int jsm = 0; jsm < nsms_; ++jsm) {
-      const int expected_jsm = coords_ot[jtask][ii++];
-      ASSERT(expected_jsm == jsm);
-      const size_t nobs = coords_ot[jtask][ii++];
-      std::vector<double> lats(nobs);
-      std::vector<double> lons(nobs);
-      times_ot_sm_[jtask][jsm].resize(nobs);
-      for (size_t jobs = 0; jobs < nobs; ++jobs) {
-        lats[jobs] = coords_ot[jtask][ii++];
-        lons[jobs] = coords_ot[jtask][ii++];
-        times_ot_sm_[jtask][jsm][jobs].deserialize(coords_ot[jtask], ii);
-      }
-      interp_ot_sm_[jtask][jsm] = std::make_unique<LocalInterpolator_>(conf, geom, lats, lons);
-    }
-    ASSERT(coords_ot[jtask].size() == ii);
-  }
-
-  // Send buffers hold the obs grouped by the task that owns them ("ot").
+  // Concatenate targets from all obs-owning tasks, in task order, into one list
+  // per sampling method.
+  std::vector<std::vector<double>> lats_sm(nsms_);
+  std::vector<std::vector<double>> lons_sm(nsms_);
   {
     auto counts = std::vector(ntasks_, std::vector(nsms_, size_t{}));
     for (int jtask = 0; jtask < ntasks_; ++jtask) {
+      size_t ii = 0;
       for (int jsm = 0; jsm < nsms_; ++jsm) {
-        counts[jtask][jsm] = times_ot_sm_[jtask][jsm].size();
+        const int expected_jsm = coords_ot[jtask][ii++];
+        ASSERT(expected_jsm == jsm);
+        const size_t nobs = coords_ot[jtask][ii++];
+        counts[jtask][jsm] = nobs;
+        for (size_t jobs = 0; jobs < nobs; ++jobs) {
+          lats_sm[jsm].push_back(coords_ot[jtask][ii++]);
+          lons_sm[jsm].push_back(coords_ot[jtask][ii++]);
+          times_sm_[jsm].emplace_back();
+          times_sm_[jsm].back().deserialize(coords_ot[jtask], ii);
+        }
       }
+      ASSERT(coords_ot[jtask].size() == ii);
     }
+    // Send buffers hold the obs grouped by the task that owns them ("ot").
     sendLayout_ = ObsBufferDescriptor(std::move(counts));
+  }
+
+  for (int jsm = 0; jsm < nsms_; ++jsm) {
+    interp_sm_[jsm] = std::make_unique<LocalInterpolator_>(conf, geom, lats_sm[jsm], lons_sm[jsm]);
   }
 
   Log::trace() << "GetValues::GetValues done" << std::endl;
@@ -348,62 +347,32 @@ void GetValues<MODEL, OBS>::preprocessAD(Increment_ & dx) {
 template <typename MODEL, typename OBS>
 void GetValues<MODEL, OBS>::allocateValues(const std::vector<size_t> & sizes_sm) {
   const double missing = util::missingValue<double>();
-  for (int jtask = 0; jtask < ntasks_; ++jtask) {
-    for (int jsm = 0; jsm < nsms_; ++jsm) {
-      ASSERT(values_ot_sm_[jtask][jsm].empty());
-      const size_t nobs = times_ot_sm_[jtask][jsm].size();
-      values_ot_sm_[jtask][jsm].assign(nobs * sizes_sm[jsm], missing);
-    }
+  for (int jsm = 0; jsm < nsms_; ++jsm) {
+    ASSERT(values_sm_[jsm].empty());
+    values_sm_[jsm].assign(sendLayout_.totalObs(jsm) * sizes_sm[jsm], missing);
   }
 }
 
 // -----------------------------------------------------------------------------
 
 template <typename MODEL, typename OBS>
-void GetValues<MODEL, OBS>::packSendBuffers() {
+void GetValues<MODEL, OBS>::packSendBuffers(const std::vector<std::vector<size_t>> & levels_sm) {
   ASSERT(send_buffers_.empty());
-  send_buffers_.resize(ntasks_);
-  for (int jtask = 0; jtask < ntasks_; ++jtask) {
-    if (nsms_ == 1) {
-      send_buffers_[jtask] = std::move(values_ot_sm_[jtask][0]);
-    } else {
-      size_t buffer_size = 0;
-      for (int jsm = 0; jsm < nsms_; ++jsm) {
-        buffer_size += values_ot_sm_[jtask][jsm].size();
-      }
-      send_buffers_[jtask].reserve(buffer_size);
-      for (int jsm = 0; jsm < nsms_; ++jsm) {
-        send_buffers_[jtask].insert(send_buffers_[jtask].end(),
-                                    values_ot_sm_[jtask][jsm].begin(),
-                                    values_ot_sm_[jtask][jsm].end());
-      }
-    }
-    // Leave values_ot_sm_ empty (and its memory released) until the next window
-    for (int jsm = 0; jsm < nsms_; ++jsm) {
-      values_ot_sm_[jtask][jsm] = std::vector<double>();
-      tinterp_scratch_ot_sm_[jtask][jsm] = std::vector<double>();
-    }
+  send_buffers_ = splitByTask(sendLayout_, levels_sm, values_sm_);
+  // Leave values_sm_ empty (and its memory released) until the next window
+  for (int jsm = 0; jsm < nsms_; ++jsm) {
+    values_sm_[jsm] = std::vector<double>();
+    tinterp_scratch_sm_[jsm] = std::vector<double>();
   }
 }
 
 // -----------------------------------------------------------------------------
 
 template <typename MODEL, typename OBS>
-void GetValues<MODEL, OBS>::unpackSendBuffers(const std::vector<size_t> & sizes_sm) {
+void GetValues<MODEL, OBS>::unpackSendBuffers(const std::vector<std::vector<size_t>> & levels_sm) {
   ASSERT(send_buffers_.size() == static_cast<size_t>(ntasks_));
+  values_sm_ = joinTasks(sendLayout_, levels_sm, send_buffers_);
   for (int jtask = 0; jtask < ntasks_; ++jtask) {
-    if (nsms_ == 1) {
-      ASSERT(send_buffers_[jtask].size() == times_ot_sm_[jtask][0].size() * sizes_sm[0]);
-      values_ot_sm_[jtask][0] = std::move(send_buffers_[jtask]);
-    } else {
-      auto position = send_buffers_[jtask].cbegin();
-      for (int jsm = 0; jsm < nsms_; ++jsm) {
-        const size_t size = times_ot_sm_[jtask][jsm].size() * sizes_sm[jsm];
-        values_ot_sm_[jtask][jsm].assign(position, std::next(position, size));
-        std::advance(position, size);
-      }
-      ASSERT(position == send_buffers_[jtask].cend());
-    }
     send_buffers_[jtask] = std::vector<double>();
   }
 }
@@ -424,10 +393,8 @@ void GetValues<MODEL, OBS>::initialize(const util::Duration & tstep) {
   ASSERT(send_buffers_.empty());
   allocateValues(varsizes_sm_);
   if (doLinearTimeInterpolation_) {
-    for (int jtask = 0; jtask < ntasks_; ++jtask) {
-      for (int jsm = 0; jsm < nsms_; ++jsm) {
-        tinterp_scratch_ot_sm_[jtask][jsm].resize(values_ot_sm_[jtask][jsm].size());
-      }
+    for (int jsm = 0; jsm < nsms_; ++jsm) {
+      tinterp_scratch_sm_[jsm].resize(values_sm_[jsm].size());
     }
   }
 
@@ -439,7 +406,6 @@ void GetValues<MODEL, OBS>::initialize(const util::Duration & tstep) {
 template <typename MODEL, typename OBS>
 void GetValues<MODEL, OBS>::incInterpValues(
                     const util::DateTime & tCurrent, const std::vector<bool> & mask,
-                    const int jtask,
                     const int jsm,
                     const std::vector<double> & stepValues,
                     std::vector<double> & values)
@@ -451,7 +417,7 @@ void GetValues<MODEL, OBS>::incInterpValues(
 // values within the destination block.
   const TimeInterpolationAccumulator accumulator(tCurrent, halfWidth_);
   ASSERT(values.size() == stepValues.size());
-  const size_t consumed = accumulator.accumulate(times_ot_sm_[jtask][jsm], mask,
+  const size_t consumed = accumulator.accumulate(times_sm_[jsm], mask,
                                                  geolevels_sm_[jsm], stepValues, values.data());
   ASSERT(consumed == values.size());
 
@@ -465,22 +431,19 @@ void GetValues<MODEL, OBS>::process(const State_ & xx) {
   Log::trace() << "GetValues::process start" << std::endl;
   util::Timer timer("oops::GetValues", "process");
 
-  for (int jtask = 0; jtask < ntasks_; ++jtask) {
-    const util::TimeWindow timeSubWindow =
-      timeWindow_.createSubWindow(xx.validTime(), halfWidth_);
+  const util::TimeWindow timeSubWindow =
+    timeWindow_.createSubWindow(xx.validTime(), halfWidth_);
 
-    for (int jsm = 0; jsm < nsms_; ++jsm) {
-      // Mask obs outside time slot
-      const std::vector<bool> mask =
-        timeSubWindow.createTimeMask(times_ot_sm_[jtask][jsm]);
+  for (int jsm = 0; jsm < nsms_; ++jsm) {
+    // Mask obs outside time slot
+    const std::vector<bool> mask = timeSubWindow.createTimeMask(times_sm_[jsm]);
 
-      if (doLinearTimeInterpolation_) {
-        std::vector<double> & stepValues = tinterp_scratch_ot_sm_[jtask][jsm];
-        interp_ot_sm_[jtask][jsm]->apply(geovars_sm_[jsm], xx, mask, stepValues);
-        incInterpValues(xx.validTime(), mask, jtask, jsm, stepValues, values_ot_sm_[jtask][jsm]);
-      } else {
-        interp_ot_sm_[jtask][jsm]->apply(geovars_sm_[jsm], xx, mask, values_ot_sm_[jtask][jsm]);
-      }
+    if (doLinearTimeInterpolation_) {
+      std::vector<double> & stepValues = tinterp_scratch_sm_[jsm];
+      interp_sm_[jsm]->apply(geovars_sm_[jsm], xx, mask, stepValues);
+      incInterpValues(xx.validTime(), mask, jsm, stepValues, values_sm_[jsm]);
+    } else {
+      interp_sm_[jsm]->apply(geovars_sm_[jsm], xx, mask, values_sm_[jsm]);
     }
   }
 
@@ -494,7 +457,7 @@ void GetValues<MODEL, OBS>::finalize() {
   Log::trace() << "GetValues::finalize start" << std::endl;
   util::Timer timer("oops::GetValues", "finalize");
 
-  packSendBuffers();
+  packSendBuffers(geolevels_sm_);
 
 // Allocate receive buffers and non blocking receive of interpolated values
   ASSERT(recv_buffers_.empty());
@@ -605,16 +568,13 @@ void GetValues<MODEL, OBS>::processTL(const Increment_ & dx) {
   Log::trace() << "GetValues::processTL start" << std::endl;
   util::Timer timer("oops::GetValues", "processTL");
 
-  for (int jtask = 0; jtask < ntasks_; ++jtask) {
 //  Mask obs outside time slot
-    const util::TimeWindow timeSubWindow =
-      timeWindow_.createSubWindow(dx.validTime(), halfWidth_);
+  const util::TimeWindow timeSubWindow =
+    timeWindow_.createSubWindow(dx.validTime(), halfWidth_);
 
-    for (int jsm = 0; jsm < nsms_; ++jsm) {
-      const std::vector<bool> mask =
-        timeSubWindow.createTimeMask(times_ot_sm_[jtask][jsm]);
-      interp_ot_sm_[jtask][jsm]->apply(linvars_sm_[jsm], dx, mask, values_ot_sm_[jtask][jsm]);
-    }
+  for (int jsm = 0; jsm < nsms_; ++jsm) {
+    const std::vector<bool> mask = timeSubWindow.createTimeMask(times_sm_[jsm]);
+    interp_sm_[jsm]->apply(linvars_sm_[jsm], dx, mask, values_sm_[jsm]);
   }
 
   Log::trace() << "GetValues::processTL done" << std::endl;
@@ -627,7 +587,7 @@ void GetValues<MODEL, OBS>::finalizeTL() {
   Log::trace() << "GetValues::finalizeTL start" << std::endl;
   util::Timer timer("oops::GetValues", "finalizeTL");
 
-  packSendBuffers();
+  packSendBuffers(linlevels_sm_);
 
 // Allocate receive buffers and non blocking receive of interpolated values
   ASSERT(recv_buffers_.empty());
@@ -724,10 +684,8 @@ void GetValues<MODEL, OBS>::initializeAD() {
   Log::trace() << "GetValues::initializeAD start" << std::endl;
   util::Timer timer("oops::GetValues", "initializeAD");
   send_buffers_.clear();
-  for (int jtask = 0; jtask < ntasks_; ++jtask) {
-    for (int jsm = 0; jsm < nsms_; ++jsm) {
-      values_ot_sm_[jtask][jsm] = std::vector<double>();
-    }
+  for (int jsm = 0; jsm < nsms_; ++jsm) {
+    values_sm_[jsm] = std::vector<double>();
   }
   Log::trace() << "GetValues::initializeAD done" << std::endl;
 }
@@ -739,16 +697,13 @@ void GetValues<MODEL, OBS>::processAD(Increment_ & dx) {
   Log::trace() << "GetValues::processAD start" << std::endl;
   util::Timer timer("oops::GetValues", "processAD");
 
-  for (int jtask = 0; jtask < ntasks_; ++jtask) {
 //  Mask obs outside time slot
-    const util::TimeWindow timeSubWindow =
-      timeWindow_.createSubWindow(dx.validTime(), halfWidth_);
+  const util::TimeWindow timeSubWindow =
+    timeWindow_.createSubWindow(dx.validTime(), halfWidth_);
 
-    for (int jsm = 0; jsm < nsms_; ++jsm) {
-      const std::vector<bool> mask =
-        timeSubWindow.createTimeMask(times_ot_sm_[jtask][jsm]);
-      interp_ot_sm_[jtask][jsm]->applyAD(linvars_sm_[jsm], dx, mask, values_ot_sm_[jtask][jsm]);
-    }
+  for (int jsm = 0; jsm < nsms_; ++jsm) {
+    const std::vector<bool> mask = timeSubWindow.createTimeMask(times_sm_[jsm]);
+    interp_sm_[jsm]->applyAD(linvars_sm_[jsm], dx, mask, values_sm_[jsm]);
   }
 
   Log::trace() << "GetValues::processAD done" << std::endl;
@@ -773,7 +728,7 @@ void GetValues<MODEL, OBS>::finalizeAD(const util::Duration & tstep) {
     ASSERT(itask >=0 && itask < ntasks_);
   }
   send_reqs_.clear();
-  unpackSendBuffers(linsizes_sm_);
+  unpackSendBuffers(linlevels_sm_);
 
 // (Adjoint of) Allocate receive buffers and non blocking receive of interpolated values
 // i.e. deallocate buffers (after making sure data has been sent)

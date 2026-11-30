@@ -17,6 +17,7 @@
 #include "eckit/testing/Test.h"
 
 #include "oops/base/ObsBufferDescriptor.h"
+#include "oops/base/ObsRedistributor.h"
 #include "oops/base/TimeInterpolationAccumulator.h"
 #include "oops/runs/Test.h"
 #include "oops/util/DateTime.h"
@@ -77,6 +78,15 @@ void testLayoutSizesDependOnVariableSet() {
 
   EXPECT(layout.bufferSize(0, varsizes) == 11);   // 2 * 4 + 3 * 1
   EXPECT(layout.bufferSize(0, linsizes) == 5);    // 2 * 1 + 3 * 1
+}
+
+// -----------------------------------------------------------------------------
+
+void testLayoutTotalObs() {
+  const oops::ObsBufferDescriptor layout({{2, 1}, {3, 0}, {0, 0}});
+
+  EXPECT(layout.totalObs(0) == 5);
+  EXPECT(layout.totalObs(1) == 1);
 }
 
 // -----------------------------------------------------------------------------
@@ -261,6 +271,50 @@ void testAccumulateMissingValuesPropagate() {
 }
 
 // -----------------------------------------------------------------------------
+// ObsRedistributor
+// -----------------------------------------------------------------------------
+
+// Task 0 owns 2 obs of sampling method 0 and 1 of sampling method 1, task 1 owns 3 obs of
+// sampling method 0 only, and task 2 owns none. Sampling method 0 has variables of 2 and 1
+// levels; sampling method 1 has one variable of 5 levels.
+const oops::ObsBufferDescriptor redistributorLayout({{2, 1}, {3, 0}, {0, 0}});
+const std::vector<std::vector<size_t>> redistributorLevels{{2, 1}, {5}};
+
+std::vector<std::vector<double>> makeUnifiedValues() {
+  // values{i} holds the values for sampling method i.
+  // Sampling method 0: variable 0 holds 0..9 (one pair per obs), variable 1 holds 10..14.
+  const std::vector values0{0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0,
+                            10.0, 11.0, 12.0, 13.0, 14.0};
+  const std::vector values1{100.0, 200.0, 300.0, 400.0, 500.0};
+  return {values0, values1};
+}
+
+// -----------------------------------------------------------------------------
+
+void testSplitByTaskPlacesTaskRuns() {
+  const auto taskBuffers = oops::splitByTask(redistributorLayout, redistributorLevels,
+                                             makeUnifiedValues());
+
+  // Each task gets its own obs from every variable block, sampling-method blocks in order.
+  EXPECT(taskBuffers.size() == 3);
+  const std::vector expected0{0.0, 1.0, 2.0, 3.0, 10.0, 11.0, 100.0, 200.0, 300.0, 400.0,
+                              500.0};
+  const std::vector expected1{4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 12.0, 13.0, 14.0};
+  EXPECT(taskBuffers[0] == expected0);
+  EXPECT(taskBuffers[1] == expected1);
+  EXPECT(taskBuffers[2].empty());
+}
+
+// -----------------------------------------------------------------------------
+
+void testJoinTasksInvertsSplit() {
+  // Split then join must reproduce the original unified buffer.
+  const auto unified = makeUnifiedValues();
+  const auto taskBuffers = oops::splitByTask(redistributorLayout, redistributorLevels, unified);
+  EXPECT(oops::joinTasks(redistributorLayout, redistributorLevels, taskBuffers) == unified);
+}
+
+// -----------------------------------------------------------------------------
 
 class GetValuesUtils : public oops::Test {
  public:
@@ -284,6 +338,9 @@ class GetValuesUtils : public oops::Test {
     ts.emplace_back(CASE("base/ObsBufferDescriptor/sizesDependOnVariableSet") {
                       testLayoutSizesDependOnVariableSet();
                     });
+    ts.emplace_back(CASE("base/ObsBufferDescriptor/totalObs") {
+                      testLayoutTotalObs();
+                    });
     ts.emplace_back(CASE("base/TimeInterpolationAccumulator/weights") {
                       testAccumulatorWeights();
                     });
@@ -304,6 +361,12 @@ class GetValuesUtils : public oops::Test {
                     });
     ts.emplace_back(CASE("base/TimeInterpolationAccumulator/missingValuesPropagate") {
                       testAccumulateMissingValuesPropagate();
+                    });
+    ts.emplace_back(CASE("base/ObsRedistributor/splitByTaskPlacesTaskRuns") {
+                      testSplitByTaskPlacesTaskRuns();
+                    });
+    ts.emplace_back(CASE("base/ObsRedistributor/joinTasksInvertsSplit") {
+                      testJoinTasksInvertsSplit();
                     });
   }
 
