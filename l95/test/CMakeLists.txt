@@ -331,7 +331,7 @@ ecbuild_add_test( TARGET oops_l95_geovals
                   SOURCES executables/TestGeoVaLs.cc
                   ARGS "testinput/geovals.yaml"
                   LIBS lorenz95
-                  TEST_DEPENDS oops_l95_truth )
+                  TEST_DEPENDS oops_l95_truth oops_l95_makeobs4d )
 
 ecbuild_add_test( TARGET oops_l95_state
                   SOURCES executables/TestState.cc
@@ -443,13 +443,13 @@ ecbuild_add_test( TARGET oops_l95_obsoperator
                   SOURCES executables/TestObsOperator.cc
                   ARGS "testinput/obsoperator.yaml"
                   LIBS lorenz95
-                  TEST_DEPENDS oops_l95_truth )
+                  TEST_DEPENDS oops_l95_truth oops_l95_makeobs4d )
 
 ecbuild_add_test( TARGET oops_l95_linobsoperator
                   SOURCES executables/TestLinearObsOperator.cc
                   ARGS "testinput/linobsoperator.yaml"
                   LIBS lorenz95
-                  TEST_DEPENDS oops_l95_truth )
+                  TEST_DEPENDS oops_l95_truth oops_l95_makeobs4d )
 
 ecbuild_add_test( TARGET oops_l95_obserrorcovar
                   SOURCES executables/TestObsErrorCovariance.cc

@@ -27,7 +27,7 @@ observations:
       covariance model: diagonal
     obs filtering:
       save geovals: true
-      filename: Data/gom.l95
+      filename: Data/gom-pert.l95
 make obs: true
 
 test:
