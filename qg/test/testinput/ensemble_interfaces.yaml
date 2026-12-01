@@ -1,0 +1,15 @@
+# The geometry is built on one ensemble task group: the ctest's tasks divided by `ensemble tasks`.
+geometry:
+  nx: 40
+  ny: 20
+  depths: [4500.0, 5500.0]
+
+ensemble interfaces test:
+  ensemble tasks: 4
+  members: 8
+  state:
+    date: 2009-12-31T00:00:00Z
+    filename: Data/truth.fc.2009-12-15T00:00:00Z.P16D.nc
+  increment variables: [x]
+  date: 2009-12-31T00:00:00Z
+  tolerance: 1.0e-12

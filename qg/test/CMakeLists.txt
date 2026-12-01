@@ -71,6 +71,7 @@ list( APPEND qg_testinput
   testinput/ens_infl_states.yaml
   testinput/ens_mean_variance.yaml
   testinput/ens_recenter.yaml
+  testinput/ensemble_interfaces.yaml
   testinput/error_covariance.yaml
   testinput/fieldset4D_par.yaml
   testinput/fieldset4D_seq.yaml
@@ -307,6 +308,13 @@ ecbuild_add_test( TARGET  oops_qg_model
 ecbuild_add_test( TARGET  oops_qg_increment
                   SOURCES executables/TestIncrement.cc
                   ARGS    "testinput/increment.yaml"
+                  LIBS    qg
+                  TEST_DEPENDS oops_qg_truth )
+
+ecbuild_add_test( TARGET  oops_qg_ensemble_interfaces
+                  MPI     4
+                  SOURCES executables/TestEnsembleInterfaces.cc
+                  ARGS    "testinput/ensemble_interfaces.yaml"
                   LIBS    qg
                   TEST_DEPENDS oops_qg_truth )
 

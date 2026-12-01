@@ -67,6 +67,7 @@ list( APPEND l95_test_input
   testinput/eda_3dvar_zeromeanpert.yaml
   testinput/eda_4dvar_3.yaml
   testinput/eda_4dvar.yaml
+  testinput/ensemble_interfaces.yaml
   testinput/enshofx_1.yaml
   testinput/enshofx_2.yaml
   testinput/enshofx_3.yaml
@@ -376,6 +377,13 @@ ecbuild_add_test( TARGET oops_l95_identitymodel
 ecbuild_add_test( TARGET oops_l95_increment
                   SOURCES executables/TestIncrement.cc
                   ARGS "testinput/increment.yaml"
+                  LIBS lorenz95
+                  TEST_DEPENDS oops_l95_truth )
+
+ecbuild_add_test( TARGET oops_l95_ensemble_interfaces
+                  MPI 2
+                  SOURCES executables/TestEnsembleInterfaces.cc
+                  ARGS "testinput/ensemble_interfaces.yaml"
                   LIBS lorenz95
                   TEST_DEPENDS oops_l95_truth )
 

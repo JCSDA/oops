@@ -34,7 +34,6 @@
 #include "oops/util/FieldSetHelpers.h"
 #include "oops/util/for_each.h"
 #include "oops/util/Logger.h"
-#include "test/interface/EnsembleCommunicators.h"
 #include "test/TestEnvironment.h"
 
 namespace test {
@@ -401,62 +400,6 @@ template <typename MODEL> void testStateDateTime() {
 
 // -----------------------------------------------------------------------------
 
-/*! \brief allReduceInPlace test
- *
- * \details testStateAllReduceInPlace gives ensemble member m (0-based) the State (m+1) x0,
- * with x0 the same on every task, and sums over the ensemble communicator. The result
- * must be N(N+1)/2 r for N members.
- *
- * The test runs only in a parallel run. It reinterprets the test's T tasks as N ensemble
- * members of T/N tasks each, with N set by the yaml option `allreduce members` under
- * `state test:` (default T, i.e. each member on 1 task). N must divide T. A model that
- * cannot run on T/N tasks must skip this test via `skip allreduce test: true`.
- */
-
-template <typename MODEL> void testStateAllReduceInPlace() {
-  typedef StateFixture<MODEL>     Test_;
-  typedef oops::Geometry<MODEL>   Geometry_;
-  typedef oops::State<MODEL>      State_;
-
-  if (Test_::test().getBool("skip allreduce test", false)) {
-    oops::Log::info() << "testStateAllReduceInPlace skipped: skip allreduce test is set"
-                      << std::endl;
-    return;
-  }
-  if (oops::mpi::world().size() < 2) {
-    oops::Log::info() << "testStateAllReduceInPlace skipped: needs more than one task"
-                      << std::endl;
-    return;
-  }
-
-  // Reinterpret the test's tasks as an ensemble, and reduce over the ensemble communicator
-  const EnsembleCommunicators comms =
-    splitEnsembleCommunicators(Test_::test(), "test_state_allreduce_");
-  const eckit::mpi::Comm & commEns = comms.ens;
-  const Geometry_ memberGeom(eckit::LocalConfiguration(TestEnvironment::config(), "geometry"),
-                             comms.member);
-
-  // x0 is read on each member, then broadcast so that it is the same everywhere even when
-  // a model's file I/O does not give every task the same data on a task-local geometry.
-  State_ x0(memberGeom, eckit::LocalConfiguration(Test_::test(), "statefile"));
-  oops::mpi::broadcast(commEns, x0, 0);
-  EXPECT(x0.norm() > 0.0);
-
-  const double nn = static_cast<double>(commEns.size());
-  State_ xx(x0);
-  xx.zero();
-  xx.accumul(static_cast<double>(commEns.rank() + 1), x0);
-  State_ expected(x0);
-  expected.zero();
-  expected.accumul(nn * (nn + 1.0) / 2.0, x0);
-
-  xx.allReduceInPlace(commEns);
-
-  xx.accumul(-1.0, expected);
-  EXPECT(xx.norm() <= Test_::test().getDouble("tolerance") * expected.norm());
-}
-
-// -----------------------------------------------------------------------------
 /*! \brief Serialize and Deserialize test
  *
  * \details **testStateSerialize()** tests the serialization and deserialization of a state.
@@ -588,8 +531,6 @@ class State : public oops::Test {
       { testStateZeroAndAccumul<MODEL>(); });
     ts.emplace_back(CASE("interface/State/testStateDateTime")
       { testStateDateTime<MODEL>(); });
-    ts.emplace_back(CASE("interface/State/testStateAllReduceInPlace")
-      { testStateAllReduceInPlace<MODEL>(); });
     ts.emplace_back(CASE("interface/State/testStateSerialize")
       { testStateSerialize<MODEL>(); });
     ts.emplace_back(CASE("interface/State/testStateReadWrite")

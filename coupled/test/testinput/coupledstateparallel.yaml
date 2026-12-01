@@ -8,9 +8,6 @@ geometry:   # coupled geometry (QG and L95)
     resol: 40
   QG exclude variables: [x]
 state test:
-  # A parallel coupled geometry splits its tasks between the two models and registers
-  # named communicators, so it cannot be built again on a single task.
-  skip allreduce test: true
   statefile:
     QG:
       date: 2010-01-01T00:00:00Z
