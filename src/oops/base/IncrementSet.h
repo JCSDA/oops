@@ -422,8 +422,7 @@ IncrementSet<MODEL> IncrementSet<MODEL>::ens_mean() const {
     }
     if (this->commEns().size() > 1) {
       // sum up values across ensemble communicator
-      oops::mpi::allReduceInPlace(this->commEns(), mean[jt].fieldSet().fieldSet());
-      mean[jt].synchronizeFields();
+      mean[jt].allReduceInPlace(this->commEns());
     }
     // Divide by total number of members to get average
     mean[jt] *= fact;
@@ -452,8 +451,7 @@ IncrementSet<MODEL> IncrementSet<MODEL>::ens_var(const IncrementSet<MODEL> & ens
     }
     if (this->commEns().size() > 1) {
       // sum up values across ensemble communicator
-      oops::mpi::allReduceInPlace(this->commEns(), var[jt].fieldSet().fieldSet());
-      var[jt].synchronizeFields();
+      var[jt].allReduceInPlace(this->commEns());
     }
     var[jt] *= rr;
   }

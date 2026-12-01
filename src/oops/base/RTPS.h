@@ -190,8 +190,7 @@ Increment<MODEL> RTPS<MODEL>::computeMultiplier(const Increment_ & an_stdDev,
   Increment_ inflation(an_stdDev);
   inflation *= (1.0 - factor_);
   inflation.axpy(factor_, bg_stdDev);
-  inflation.fieldSet() /= an_stdDev.fieldSet();
-  inflation.synchronizeFields();
+  inflation.schur_quotient_with(an_stdDev);
 
   Log::trace() << "RTPS::computeMultiplier done" << std::endl;
   return inflation;

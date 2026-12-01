@@ -184,8 +184,7 @@ StateSet<MODEL> StateSet<MODEL>::ens_mean() const {
     }
     if (this->commEns().size() > 1) {
       // sum up values across ensemble communicator
-      oops::mpi::allReduceInPlace(this->commEns(), mean[jt].fieldSet().fieldSet());
-      mean[jt].synchronizeFields();
+      mean[jt].allReduceInPlace(this->commEns());
     }
   }
   Log::trace() << "StateSet::ens_mean done" << std::endl;
