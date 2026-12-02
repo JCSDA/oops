@@ -57,7 +57,7 @@ void redistributeToSubcommunicator(const std::string& redistributionMethod,
                          atlas::option::name(fieldName)
                        | atlas::option::levels(fieldIn.levels())));
     }
-
+    fsetOut[fieldName].metadata() = fieldIn.metadata();
     redist.broadcastToSubMembers(fieldIn, fsetOut[fieldName]);
   }
 }
@@ -114,6 +114,8 @@ void gatherAndSumFromSubcommunicator(const std::string& redistributionMethod,
 
     // 4. Set dirty halos if any of the input fields is dirty
     fieldOut.set_dirty();
+    // 5. Copy field metadata
+    fieldOut.metadata() = fieldIn.metadata();
   }
 }
 
