@@ -42,8 +42,6 @@ class ModelCoupled : public util::Printable {
   typedef StateCoupled<MODEL1, MODEL2>            StateCoupled_;
 
  public:
-  static std::vector<std::string> names() {return {"Coupled"};}
-
   ModelCoupled(const GeometryCoupled_ &, const eckit::Configuration &);
   ~ModelCoupled() = default;
 

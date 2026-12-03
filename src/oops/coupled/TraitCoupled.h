@@ -10,6 +10,7 @@
 
 #include <string>
 
+#include "oops/base/ModelBase.h"
 #include "oops/coupled/AuxCoupledModel.h"
 #include "oops/coupled/ErrorCovarianceCoupled.h"
 #include "oops/coupled/GeometryCoupled.h"
@@ -22,6 +23,7 @@
 #include "oops/coupled/ModelDataCoupled.h"
 #include "oops/coupled/StateCoupled.h"
 #include "oops/coupled/VariableChangeCoupled.h"
+#include "oops/interface/Model.h"
 
 namespace oops {
 
@@ -35,7 +37,6 @@ struct TraitCoupled {
   typedef GeometryCoupled<MODEL1, MODEL2>           Geometry;
   typedef IncrementCoupled<MODEL1, MODEL2>          Increment;
   typedef StateCoupled<MODEL1, MODEL2>              State;
-  typedef ModelCoupled<MODEL1, MODEL2>              Model;
   typedef LinearModelCoupled<MODEL1, MODEL2>        LinearModel;
   typedef AuxCoupledModel<MODEL1, MODEL2>           ModelAuxControl;
   typedef VariableChangeCoupled<MODEL1, MODEL2>     VariableChange;
@@ -45,9 +46,12 @@ struct TraitCoupled {
   typedef ErrorCovarianceCoupled<MODEL1, MODEL2>    Covariance;
   typedef ModelDataCoupled<MODEL1, MODEL2>          ModelData;
 
-  static void registerNorms() {
-    // Interface norms not yet implemented
+  static void registerModels() {
+    static ModelMaker<TraitCoupled, interface::Model<TraitCoupled, ModelCoupled<MODEL1, MODEL2>> >
+        makerCouple_("Coupled");
   }
+
+  static void registerNorms() {}
 };
 
 }  // namespace oops

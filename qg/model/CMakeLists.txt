@@ -75,6 +75,7 @@ ObsWindTLAD.h
 QgFortran.h
 QgObsTraits.h
 QgObsTraitsFwd.h
+QgTraits.cc
 QgTraits.h
 StateQG.cc
 StateQG.h

@@ -21,9 +21,8 @@ namespace interface {
 
 // -----------------------------------------------------------------------------
 
-template<typename MODEL>
+template<typename MODEL, typename IMPL>
 class Model : public oops::ModelBase<MODEL> {
-  typedef typename MODEL::Model         Model_;
   typedef oops::Geometry<MODEL>         Geometry_;
   typedef oops::ModelAuxControl<MODEL>  ModelAux_;
   typedef oops::State<MODEL>            State_;
@@ -45,25 +44,25 @@ class Model : public oops::ModelBase<MODEL> {
  private:
   void print(std::ostream &) const override;
 
-  std::unique_ptr<Model_> model_;
+  std::unique_ptr<IMPL> model_;
 };
 
 // -----------------------------------------------------------------------------
 
-template<typename MODEL>
-Model<MODEL>::Model(const Geometry_ & resol, const eckit::Configuration & conf)
+template<typename MODEL, typename IMPL>
+Model<MODEL, IMPL>::Model(const Geometry_ & resol, const eckit::Configuration & conf)
   : model_()
 {
   Log::trace() << "Model<MODEL>::Model starting" << std::endl;
   util::Timer timer(classname(), "Model");
-  model_.reset(new Model_(resol.geometry(), conf));
+  model_.reset(new IMPL(resol.geometry(), conf));
   Log::trace() << "Model<MODEL>::Model done" << std::endl;
 }
 
 // -----------------------------------------------------------------------------
 
-template<typename MODEL>
-Model<MODEL>::~Model() {
+template<typename MODEL, typename IMPL>
+Model<MODEL, IMPL>::~Model() {
   Log::trace() << "Model<MODEL>::~Model starting" << std::endl;
   util::Timer timer(classname(), "~Model");
   model_.reset();
@@ -72,8 +71,8 @@ Model<MODEL>::~Model() {
 
 // -----------------------------------------------------------------------------
 
-template<typename MODEL>
-void Model<MODEL>::initialize(State_ & xx) const {
+template<typename MODEL, typename IMPL>
+void Model<MODEL, IMPL>::initialize(State_ & xx) const {
   Log::trace() << "Model<MODEL>::initialize starting" << std::endl;
   util::Timer timer(classname(), "initialize");
   model_->initialize(xx.state());
@@ -82,8 +81,8 @@ void Model<MODEL>::initialize(State_ & xx) const {
 
 // -----------------------------------------------------------------------------
 
-template<typename MODEL>
-void Model<MODEL>::step(State_ & xx, const ModelAux_ & merr) const {
+template<typename MODEL, typename IMPL>
+void Model<MODEL, IMPL>::step(State_ & xx, const ModelAux_ & merr) const {
   Log::trace() << "Model<MODEL>::step starting" << std::endl;
   util::Timer timer(classname(), "step");
   model_->step(xx.state(), merr.modelauxcontrol());
@@ -92,8 +91,8 @@ void Model<MODEL>::step(State_ & xx, const ModelAux_ & merr) const {
 
 // -----------------------------------------------------------------------------
 
-template<typename MODEL>
-void Model<MODEL>::finalize(State_ & xx) const {
+template<typename MODEL, typename IMPL>
+void Model<MODEL, IMPL>::finalize(State_ & xx) const {
   Log::trace() << "Model<MODEL>::finalize starting" << std::endl;
   util::Timer timer(classname(), "finalize");
   model_->finalize(xx.state());
@@ -102,8 +101,8 @@ void Model<MODEL>::finalize(State_ & xx) const {
 
 // -----------------------------------------------------------------------------
 
-template<typename MODEL>
-void Model<MODEL>::print(std::ostream & os) const {
+template<typename MODEL, typename IMPL>
+void Model<MODEL, IMPL>::print(std::ostream & os) const {
   Log::trace() << "Model<MODEL>::print starting" << std::endl;
   util::Timer timer(classname(), "print");
   os << *model_;

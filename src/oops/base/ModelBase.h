@@ -71,7 +71,7 @@ class ModelFactory {
   /// \brief Create and return a new model.
   static ModelBase<MODEL> * create(const Geometry_ &, const eckit::Configuration &);
 
-  virtual ~ModelFactory() = default;
+  virtual ~ModelFactory() {getMakers().erase(name_);}
 
  protected:
   /// \brief Register a maker able to create models of type \p name.
@@ -84,6 +84,8 @@ class ModelFactory {
     static std::map < std::string, ModelFactory<MODEL> * > makers_;
     return makers_;
   }
+
+  std::string name_;
 };
 
 // -----------------------------------------------------------------------------
@@ -97,6 +99,7 @@ class ModelMaker : public ModelFactory<MODEL> {
 
   explicit ModelMaker(const std::string & name) : ModelFactory<MODEL>(name) {}
 
+ private:
   ModelBase<MODEL> * make(const Geometry_ & geom,
                           const eckit::Configuration & config) override {
     Log::trace() << "ModelBase<MODEL>::make starting" << std::endl;
@@ -107,7 +110,7 @@ class ModelMaker : public ModelFactory<MODEL> {
 // -----------------------------------------------------------------------------
 
 template <typename MODEL>
-ModelFactory<MODEL>::ModelFactory(const std::string & name) {
+ModelFactory<MODEL>::ModelFactory(const std::string & name) : name_(name) {
   if (getMakers().find(name) != getMakers().end()) {
     throw std::runtime_error(name + " already registered in the model factory.");
   }

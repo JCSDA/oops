@@ -24,7 +24,6 @@
 #include "lorenz95/ModelBiasCorrection.h"
 #include "lorenz95/ModelBiasCovariance.h"
 #include "lorenz95/ModelData.h"
-#include "lorenz95/ModelL95.h"
 #include "lorenz95/NormGradientL95.h"
 #include "lorenz95/ObsLocGC99.h"
 #include "lorenz95/Resolution.h"
@@ -47,7 +46,6 @@ struct L95Traits {
   typedef lorenz95::LocalizationMatrixL95  Localization;
   typedef lorenz95::InterpolatorL95        LocalInterpolator;
 
-  typedef lorenz95::ModelL95               Model;
   typedef lorenz95::TLML95                 LinearModel;
 
   typedef lorenz95::IdChangeVariable       VariableChange;
@@ -62,6 +60,7 @@ struct L95Traits {
 
   typedef lorenz95::ObsLocGC99             ObsLocalization;
 
+  static void registerModels();
   static void registerNorms() {}
 };
 

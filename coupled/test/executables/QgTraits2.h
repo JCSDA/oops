@@ -25,6 +25,9 @@
 #include "model/ModelData.h"
 #include "model/StateQG.h"
 
+#include "oops/base/ModelBase.h"
+#include "oops/interface/Model.h"
+
 namespace qg {
 
 // copy of QgTraits with a different name for use with qg-qg
@@ -38,7 +41,6 @@ struct QgTraits2 {
 
   typedef qg::GeometryQGIterator    GeometryIterator;
 
-  typedef qg::ModelQG               Model;
   typedef qg::TlmQG                 LinearModel;
 
   typedef qg::ChangeVarQG           VariableChange;
@@ -53,6 +55,11 @@ struct QgTraits2 {
   typedef qg::ModelBiasIncrement    ModelAuxIncrement;
   typedef qg::ModelBiasCovariance   ModelAuxCovariance;
   typedef qg::ModelData             ModelData;
+
+  static void registerModels() {
+    static oops::ModelMaker<QgTraits2, oops::interface::Model<QgTraits2, ModelQG> >
+        makerQG2_("QG 2");
+  }
 };
 
 }  // namespace qg

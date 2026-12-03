@@ -18,6 +18,7 @@ set( _l95_srcs
         Iterator.h
         L95ObsTraits.h
         L95ObsTraitsFwd.h
+        L95Traits.cc
         L95Traits.h
         LocsL95.cc
         LocsL95.h

@@ -36,7 +36,6 @@ class ModelL95 : public util::Printable,
                  private util::ObjectCounter<ModelL95> {
  public:
   static const std::string classname() {return "lorenz95::ModelL95";}
-  static std::vector<std::string> names() {return {"L95"};}
 
   ModelL95(const Resolution &, const eckit::Configuration &);
   ~ModelL95();

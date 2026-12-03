@@ -25,7 +25,6 @@
 #include "model/ModelBiasCovariance.h"
 #include "model/ModelBiasIncrement.h"
 #include "model/ModelData.h"
-#include "model/ModelQG.h"
 #include "model/ObsLocQG.h"
 #include "model/StateQG.h"
 #include "model/TlmQG.h"
@@ -41,7 +40,6 @@ struct QgTraits {
 
   typedef qg::GeometryQGIterator    GeometryIterator;
 
-  typedef qg::ModelQG               Model;
   typedef qg::TlmQG                 LinearModel;
 
   typedef qg::ChangeVarQG           VariableChange;
@@ -60,6 +58,7 @@ struct QgTraits {
 
   typedef qg::ObsLocQG              ObsLocalization;
 
+  static void registerModels();
   static void registerNorms() {}
 };
 

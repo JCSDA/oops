@@ -40,7 +40,6 @@ class ModelQG: public util::Printable,
                private util::ObjectCounter<ModelQG> {
  public:
   static const std::string classname() {return "qg::ModelQG";}
-  static std::vector<std::string> names() {return {"QG"};}
 
   ModelQG(const GeometryQG &, const eckit::Configuration &);
   ~ModelQG();
