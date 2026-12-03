@@ -973,6 +973,7 @@ if(BUILD_TESTING)
 
   ecbuild_add_test( TARGET  oops_generic_diffusion
                     SOURCES test/generic/diffusion.cc
+                    MPI     2
                     LIBS    oops eckit )
 
   ecbuild_add_test( TARGET  oops_coupled_splitvariables

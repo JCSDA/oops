@@ -79,16 +79,19 @@ class Diffusion :  private util::ObjectCounter<Diffusion>  {
                      int vtImplicitIterations = 4);
 
   /// Perform diffusion smoothing of the input fields.
-  /// If you need an operation that is self-adjoint, use `multiplySqrtAD()` and
-  /// `multiplySqrtTL()` instead.
-  void multiply(atlas::FieldSet &, Mode mode = Mode::Split3D) const;
+  /// @param symmetric
+  ///   - false (default): a smoother L. Preserves constants and the area-weighted integral,
+  ///     but is not a symmetric matrix where cell areas vary. Use for smoothing fields.
+  ///   - true: W^{1/2} L W^{-1/2} (W = cell areas), a symmetric matrix equal to
+  ///     `multiplySqrt(multiplySqrtAD())`, but does not preserve constants. Use for covariances.
+  void multiply(atlas::FieldSet &, Mode mode = Mode::Split3D, bool symmetric = false) const;
 
   /// Perform the square root of the diffusion.
-  /// (i.e. The tangent-linear, with half of the number of iterations compared with `multiply()`)
-  void multiplySqrtTL(atlas::FieldSet &, Mode mode = Mode::Split3D) const;
+  /// (i.e. with half of the number of iterations compared with `multiply()`)
+  /// multiplySqrt(multiplySqrtAD(x)) = multiply(x, mode, true).
+  void multiplySqrt(atlas::FieldSet &, Mode mode = Mode::Split3D) const;
 
-  /// Perform adjoint of the square root of the diffusion.
-  /// (i.e. The adjoint, with half the number of iterations compared with `multiply()`)
+  /// Perform the adjoint of `multiplySqrt()`.
   void multiplySqrtAD(atlas::FieldSet &, Mode mode = Mode::Split3D) const;
 
  private:
@@ -114,17 +117,21 @@ class Diffusion :  private util::ObjectCounter<Diffusion>  {
   atlas::Field vtImplicitD_;
   atlas::Field vtImplicitSubDiag_;
 
+  // Called by setParameters().
+  void setParametersHzExplicit(const atlas::Field & hzScales);
+  void setParametersVtExplicit(const atlas::Field & vtScales);
+  void setParametersVtImplicit(const atlas::Field & vtScales, int vtImplicitIterations);
+
   // Square-root building blocks. Each routine applies M/2 iterations (the
   // "square root" of the full diffusion); multiply() composes two of them
   // around the horizontal pass to deliver the full M-iteration operator.
-  void multiplyHzTL(atlas::Field &) const;
-  void multiplyHzAD(atlas::Field &) const;
-  void multiplyVtExplicitTL(atlas::Field &) const;
-  void multiplyVtExplicitAD(atlas::Field &) const;
-  // Implicit vertical solve is exactly self-adjoint (the discrete tridiagonal
-  // matrix is symmetric by construction), so a single routine serves as both
-  // square-root TL and AD.
-  void multiplyVtImplicit(atlas::Field &) const;
+  void multiplyHzExplicitSqrt(atlas::Field &, bool symmetric = false) const;
+  void multiplyVtExplicitSqrt(atlas::Field &) const;
+  void multiplyVtImplicitSqrt(atlas::Field &) const;
+
+  // Self-adjoint diffusion kernels, so each serves as both square-root TL and AD.
+  void multiplyHzSqrt(atlas::Field &) const;
+  void multiplyVtSqrt(atlas::Field &) const;
 };
 
 // --------------------------------------------------------------------------------------

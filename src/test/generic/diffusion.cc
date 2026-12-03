@@ -6,16 +6,15 @@
  */
 
 // Unit tests for oops::Diffusion: exercise the real operator through its
-// public API on a small atlas geometry. Tests always run in
-// Mode::VerticalOnly, so the horizontal mesh is inert and the per-column
-// kernel produced by the vertical scheme (explicit or implicit) is what
-// we measure. vtScales is uniform across every column, so column 0 is
+// public API on small atlas geometries. The vertical tests run in
+// Mode::VerticalOnly with vtScales uniform across every column, so column 0 is
 // representative of the whole field.
 
 #include <algorithm>
 #include <cmath>
 #include <limits>
 #include <memory>
+#include <string>
 #include <vector>
 
 #include "atlas/array.h"
@@ -113,7 +112,7 @@ std::vector<double> columnZero(const atlas::FieldSet & fset) {
   return out;
 }
 
-// Inner product over owned (non-ghost) nodes only. multiplySqrt{TL,AD} does
+// Inner product over owned (non-ghost) nodes only. multiplySqrt{,AD} does
 // halo exchanges internally, so ghost values are not guaranteed to match
 // between TL and AD outputs; including them breaks <x,Ay> = <A^T x, y>.
 double innerProduct(const atlas::FieldSet & a, const atlas::FieldSet & b,
@@ -155,7 +154,7 @@ double halfWidth(const std::vector<double> & v, int peak) {
 // -----------------------------------------------------------------------------
 
 CASE("explicit: dirac kernel is symmetric, peaked, non-negative, mass-conserving") {
-  auto tg = makeTinyGeom();
+  std::unique_ptr<TinyGeom> tg = makeTinyGeom();
   const int nz = 51;
   const int dirac = nz / 2;
 
@@ -164,10 +163,10 @@ CASE("explicit: dirac kernel is symmetric, peaked, non-negative, mass-conserving
     oops::Diffusion diffusion(*tg->geom);
     diffusion.setParameters(makeVtScales(tg->functionSpace, nz, L));
 
-    auto state = makeDirac(tg->functionSpace, nz, dirac);
+    atlas::FieldSet state = makeDirac(tg->functionSpace, nz, dirac);
     diffusion.multiply(state, oops::Diffusion::Mode::VerticalOnly);
 
-    const auto x = columnZero(state);
+    const std::vector<double> x = columnZero(state);
     EXPECT_EQUAL(argMaxAbs(x), dirac);
     for (int k = 1; k < dirac; ++k) {
       EXPECT(std::abs(x[dirac + k] - x[dirac - k])
@@ -186,18 +185,18 @@ CASE("explicit: dirac kernel is symmetric, peaked, non-negative, mass-conserving
   }
 }
 
-CASE("explicit: multiplySqrtTL and multiplySqrtAD are mutual adjoints") {
-  auto tg = makeTinyGeom();
+CASE("explicit: multiplySqrt and multiplySqrtAD are mutual adjoints") {
+  std::unique_ptr<TinyGeom> tg = makeTinyGeom();
   const int nz = 50;
   for (double L : {1.0, 2.0, 5.0, 10.0}) {
     oops::Diffusion diffusion(*tg->geom);
     diffusion.setParameters(makeVtScales(tg->functionSpace, nz, L));
 
-    const auto x = makeSinusoid(tg->functionSpace, nz, 0.7);
-    const auto y = makeSinusoid(tg->functionSpace, nz, -0.3);
+    const atlas::FieldSet x = makeSinusoid(tg->functionSpace, nz, 0.7);
+    const atlas::FieldSet y = makeSinusoid(tg->functionSpace, nz, -0.3);
 
     atlas::FieldSet TLy; util::copyFieldSet(y, TLy);
-    diffusion.multiplySqrtTL(TLy, oops::Diffusion::Mode::VerticalOnly);
+    diffusion.multiplySqrt(TLy, oops::Diffusion::Mode::VerticalOnly);
 
     atlas::FieldSet ADx; util::copyFieldSet(x, ADx);
     diffusion.multiplySqrtAD(ADx, oops::Diffusion::Mode::VerticalOnly);
@@ -205,7 +204,7 @@ CASE("explicit: multiplySqrtTL and multiplySqrtAD are mutual adjoints") {
     const double lhs = innerProduct(x, TLy, tg->functionSpace);
     const double rhs = innerProduct(ADx, y, tg->functionSpace);
     oops::Log::info() << "explicit L=" << L
-                      << "  <x,TL y>=" << lhs
+                      << "  <x,Sqrt y>=" << lhs
                       << "  <AD x,y>=" << rhs
                       << "  rel_diff=" << std::abs(lhs - rhs) / std::max(std::abs(lhs), 1.0)
                       << std::endl;
@@ -217,8 +216,8 @@ CASE("explicit: multiplySqrtTL and multiplySqrtAD are mutual adjoints") {
 // Implicit vertical scheme
 // -----------------------------------------------------------------------------
 
-CASE("implicit: multiplySqrtTL and multiplySqrtAD are mutual adjoints") {
-  auto tg = makeTinyGeom();
+CASE("implicit: multiplySqrt and multiplySqrtAD are mutual adjoints") {
+  std::unique_ptr<TinyGeom> tg = makeTinyGeom();
   const int nz = 50;
   for (double L : {1.0, 5.0, 20.0, 50.0}) {
     for (int M : {2, 4}) {
@@ -226,11 +225,11 @@ CASE("implicit: multiplySqrtTL and multiplySqrtAD are mutual adjoints") {
       diffusion.setParameters(makeVtScales(tg->functionSpace, nz, L),
                               oops::Diffusion::VerticalMethod::Implicit, M);
 
-      const auto x = makeSinusoid(tg->functionSpace, nz, 0.7);
-      const auto y = makeSinusoid(tg->functionSpace, nz, -0.3);
+      const atlas::FieldSet x = makeSinusoid(tg->functionSpace, nz, 0.7);
+      const atlas::FieldSet y = makeSinusoid(tg->functionSpace, nz, -0.3);
 
       atlas::FieldSet TLy; util::copyFieldSet(y, TLy);
-      diffusion.multiplySqrtTL(TLy, oops::Diffusion::Mode::VerticalOnly);
+      diffusion.multiplySqrt(TLy, oops::Diffusion::Mode::VerticalOnly);
 
       atlas::FieldSet ADx; util::copyFieldSet(x, ADx);
       diffusion.multiplySqrtAD(ADx, oops::Diffusion::Mode::VerticalOnly);
@@ -246,7 +245,7 @@ CASE("implicit: multiplySqrtTL and multiplySqrtAD are mutual adjoints") {
 }
 
 CASE("implicit: dirac kernel is symmetric, peaked, and half-width grows with L") {
-  auto tg = makeTinyGeom();
+  std::unique_ptr<TinyGeom> tg = makeTinyGeom();
   const int nz = 51;
   const int dirac = nz / 2;
   const int M = 2;
@@ -257,10 +256,10 @@ CASE("implicit: dirac kernel is symmetric, peaked, and half-width grows with L")
     diffusion.setParameters(makeVtScales(tg->functionSpace, nz, L),
                             oops::Diffusion::VerticalMethod::Implicit, M);
 
-    auto state = makeDirac(tg->functionSpace, nz, dirac);
+    atlas::FieldSet state = makeDirac(tg->functionSpace, nz, dirac);
     diffusion.multiply(state, oops::Diffusion::Mode::VerticalOnly);
 
-    const auto x = columnZero(state);
+    const std::vector<double> x = columnZero(state);
     EXPECT_EQUAL(argMaxAbs(x), dirac);
     for (int k = 1; k < dirac; ++k) {
       EXPECT(std::abs(x[dirac + k] - x[dirac - k])
@@ -279,7 +278,7 @@ CASE("implicit: dirac kernel is symmetric, peaked, and half-width grows with L")
 CASE("implicit: user L is the Daley length of the output kernel (M=2 Matern-1)") {
   // For M=2 the kernel is (1 + r/L) exp(-r/L). Verify the shape produced by
   // the implicit solve matches this at r = L, 2L, 3L.
-  auto tg = makeTinyGeom();
+  std::unique_ptr<TinyGeom> tg = makeTinyGeom();
   const int nz = 101;
   const int dirac = nz / 2;
   const double L = 10.0;
@@ -289,9 +288,9 @@ CASE("implicit: user L is the Daley length of the output kernel (M=2 Matern-1)")
   diffusion.setParameters(makeVtScales(tg->functionSpace, nz, L),
                           oops::Diffusion::VerticalMethod::Implicit, M);
 
-  auto state = makeDirac(tg->functionSpace, nz, dirac);
+  atlas::FieldSet state = makeDirac(tg->functionSpace, nz, dirac);
   diffusion.multiply(state, oops::Diffusion::Mode::VerticalOnly);
-  const auto x = columnZero(state);
+  const std::vector<double> x = columnZero(state);
   const double peak = x[dirac];
 
   struct { int offsetInL; double expected; } probes[] = {
@@ -313,7 +312,7 @@ CASE("implicit: user L is the Daley length of the output kernel (M=2 Matern-1)")
 }
 
 CASE("implicit: kernel tail narrows (approaches Gaussian) as M grows at fixed L") {
-  auto tg = makeTinyGeom();
+  std::unique_ptr<TinyGeom> tg = makeTinyGeom();
   const int nz = 101;
   const int dirac = nz / 2;
   const double L = 5.0;
@@ -324,9 +323,9 @@ CASE("implicit: kernel tail narrows (approaches Gaussian) as M grows at fixed L"
     diffusion.setParameters(makeVtScales(tg->functionSpace, nz, L),
                             oops::Diffusion::VerticalMethod::Implicit, M);
 
-    auto state = makeDirac(tg->functionSpace, nz, dirac);
+    atlas::FieldSet state = makeDirac(tg->functionSpace, nz, dirac);
     diffusion.multiply(state, oops::Diffusion::Mode::VerticalOnly);
-    const auto x = columnZero(state);
+    const std::vector<double> x = columnZero(state);
 
     const double peak     = x[dirac];
     const double atOneL   = x[dirac + static_cast<int>(L)];
@@ -346,7 +345,7 @@ CASE("implicit: kernel tail narrows (approaches Gaussian) as M grows at fixed L"
 }
 
 CASE("implicit: L = nz still diffuses across the full column at M=2") {
-  auto tg = makeTinyGeom();
+  std::unique_ptr<TinyGeom> tg = makeTinyGeom();
   const int nz = 51;
   const int dirac = nz / 2;
   const int M = 2;
@@ -356,9 +355,9 @@ CASE("implicit: L = nz still diffuses across the full column at M=2") {
   diffusion.setParameters(makeVtScales(tg->functionSpace, nz, L),
                           oops::Diffusion::VerticalMethod::Implicit, M);
 
-  auto state = makeDirac(tg->functionSpace, nz, dirac);
+  atlas::FieldSet state = makeDirac(tg->functionSpace, nz, dirac);
   diffusion.multiply(state, oops::Diffusion::Mode::VerticalOnly);
-  const auto x = columnZero(state);
+  const std::vector<double> x = columnZero(state);
 
   const double peak     = x[dirac];
   const double atTop    = x[0];
@@ -371,7 +370,7 @@ CASE("implicit: L = nz still diffuses across the full column at M=2") {
 }
 
 CASE("implicit: very large L (>= nz) remains finite and non-negative") {
-  auto tg = makeTinyGeom();
+  std::unique_ptr<TinyGeom> tg = makeTinyGeom();
   const int nz = 50;
   const int dirac = nz / 2;
   const int M = 2;
@@ -381,9 +380,9 @@ CASE("implicit: very large L (>= nz) remains finite and non-negative") {
     diffusion.setParameters(makeVtScales(tg->functionSpace, nz, L),
                             oops::Diffusion::VerticalMethod::Implicit, M);
 
-    auto state = makeDirac(tg->functionSpace, nz, dirac);
+    atlas::FieldSet state = makeDirac(tg->functionSpace, nz, dirac);
     diffusion.multiply(state, oops::Diffusion::Mode::VerticalOnly);
-    const auto x = columnZero(state);
+    const std::vector<double> x = columnZero(state);
 
     double maxVal = x[0];
     double minVal = x[0];
@@ -419,19 +418,23 @@ struct UnstructuredGeom {
 };
 
 // Build a NodeColumns geometry from scattered locations (lonlat laid out
-// [lon0, lat0, lon1, lat1, ...]).
-std::unique_ptr<UnstructuredGeom> makeUnstructuredGeom(const std::vector<double> & lonlat) {
+// [lon0, lat0, lon1, lat1, ...]). split=true partitions it over comm with a halo.
+std::unique_ptr<UnstructuredGeom> makeUnstructuredGeom(const std::vector<double> & lonlat,
+    const eckit::mpi::Comm & comm = oops::mpi::world(), bool split = false) {
   auto g = std::make_unique<UnstructuredGeom>();
   eckit::LocalConfiguration cfg;
   cfg.set("function space", "NodeColumns");
   cfg.set("grid.type", "unstructured");
   cfg.set("grid.xy", lonlat);
   cfg.set("partitioner", "equal_regions");
-  cfg.set("no point on last task", true);
-  util::setupFunctionSpace(oops::mpi::world(), cfg, g->grid, g->partitioner,
+  if (split) {
+    cfg.set("halo", 1);
+  } else {
+    cfg.set("no point on last task", true);
+  }
+  util::setupFunctionSpace(comm, cfg, g->grid, g->partitioner,
                            g->mesh, g->functionSpace, g->fieldset);
-  g->geom.reset(new oops::GeometryData(g->functionSpace, g->fieldset,
-                                       true, oops::mpi::world()));
+  g->geom.reset(new oops::GeometryData(g->functionSpace, g->fieldset, true, comm));
   return g;
 }
 
@@ -519,9 +522,9 @@ std::vector<double> operatorArea(oops::GeometryData & geom) {
 }
 
 CASE("horizontal: estimated node area matches the median-dual reference on an irregular mesh") {
-  auto g = makeUnstructuredGeom(irregularHub());
-  const auto area = operatorArea(*g->geom);
-  auto ref = analyzeMesh(g->mesh);
+  std::unique_ptr<UnstructuredGeom> g = makeUnstructuredGeom(irregularHub(), oops::mpi::myself());
+  const std::vector<double> area = operatorArea(*g->geom);
+  MeshRef ref = analyzeMesh(g->mesh);
 
   int checked = 0, minDeg = 1000, maxDeg = 0;
   for (size_t i = 0; i < ref.dualArea.size(); ++i) {
@@ -542,9 +545,10 @@ CASE("horizontal: estimated node area matches the median-dual reference on an ir
 }
 
 CASE("horizontal: dirac kernel is stable and matches the Gaussian at a resolved scale") {
-  auto g = makeUnstructuredGeom(hexLattice(21, 21, 2.0, -20.0, -20.0));
-  auto ref = analyzeMesh(g->mesh);
-  const auto fs = g->functionSpace;
+  std::unique_ptr<UnstructuredGeom> g =
+      makeUnstructuredGeom(hexLattice(21, 21, 2.0, -20.0, -20.0), oops::mpi::myself());
+  MeshRef ref = analyzeMesh(g->mesh);
+  const atlas::FunctionSpace fs = g->functionSpace;
   const int n = static_cast<int>(ref.dualArea.size());
   auto interior = [&](int i) { return ref.edges[i] == ref.cells[i] && ref.cells[i] == 6; };
   auto dist = [&](int a, int b) {
@@ -596,13 +600,402 @@ CASE("horizontal: dirac kernel is stable and matches the Gaussian at a resolved 
     if (i != p && e < qErr) { qErr = e; q = i; }
   }
   EXPECT_EQUAL(maxVal, peak);       // peak stays at the dirac
-  EXPECT(minVal >= -0.05 * peak);   // stable: only small explicit ringing, no blow-up
+  EXPECT(minVal >= 0.0);            // non-negative weights, so no ringing
 
   const double corr = vv(q, 0) / peak;
   const double target = std::exp(-0.5 * dist(p, q)*dist(p, q) / (L * L));
   oops::Log::info() << "[dirac] r/L=" << dist(p, q)/L << " corr=" << corr
                     << " target=" << target << std::endl;
   EXPECT(std::abs(corr - target) < 0.03);
+}
+
+// Sheared triangular lattice: the triangles are skewed (as on a satellite scan grid).
+std::vector<double> shearedLattice(int nx, int ny, double d, double shear, double dy) {
+  std::vector<double> p;
+  for (int j = -ny / 2; j <= ny / 2; ++j) {
+    for (int i = -nx / 2; i <= nx / 2; ++i) {
+      p.push_back((i + shear * j) * d);
+      p.push_back(j * dy * d);
+    }
+  }
+  return p;
+}
+
+CASE("horizontal: dirac kernel is isotropic on a skewed triangle mesh") {
+  std::unique_ptr<UnstructuredGeom> g =
+      makeUnstructuredGeom(shearedLattice(41, 41, 0.5, 0.35, 0.8), oops::mpi::myself());
+  MeshRef ref = analyzeMesh(g->mesh);
+  const std::vector<double> area = operatorArea(*g->geom);
+  const atlas::FunctionSpace fs = g->functionSpace;
+  const int n = static_cast<int>(ref.x.size());
+
+  // dirac at the central node (lon = lat = 0), L = 3 mean edge lengths
+  int p = -1;
+  const auto lonlat = atlas::array::make_view<double, 2>(g->mesh.nodes().lonlat());
+  for (int i = 0; i < n; ++i) {
+    if (std::abs(lonlat(i, 0)) < 1e-9 && std::abs(lonlat(i, 1)) < 1e-9) p = i;
+  }
+  EXPECT(p >= 0);
+  const auto & e2n = g->mesh.edges().node_connectivity();
+  double esum = 0.0;
+  for (atlas::idx_t e = 0; e < g->mesh.edges().size(); ++e) {
+    const int a = e2n(e, 0), b = e2n(e, 1);
+    esum += std::hypot(ref.x[a] - ref.x[b], ref.y[a] - ref.y[b], ref.z[a] - ref.z[b]);
+  }
+  const double L = 3.0 * esum / g->mesh.edges().size();
+
+  oops::Diffusion diffusion(*g->geom);
+  atlas::Field hz = fs.createField<double>(atlas::option::name("hzScales")
+                                           | atlas::option::levels(1));
+  atlas::array::make_view<double, 2>(hz).assign(L);
+  atlas::FieldSet scales; scales.add(hz);
+  diffusion.setParameters(scales);
+  atlas::Field fld = fs.createField<double>(atlas::option::name("f") | atlas::option::levels(1));
+  auto v = atlas::array::make_view<double, 2>(fld);
+  v.assign(0.0); v(p, 0) = 1.0;
+  atlas::FieldSet x; x.add(fld);
+  diffusion.multiply(x, oops::Diffusion::Mode::HorizontalOnly);
+
+  // area-weighted second moments within 2.5 L, in the tangent plane at p (y = east, z = north)
+  double m[3] = {0.0, 0.0, 0.0};
+  for (int i = 0; i < n; ++i) {
+    const double dx = ref.y[i] - ref.y[p], dy = ref.z[i] - ref.z[p];
+    if (std::hypot(dx, dy) > 2.5 * L) continue;
+    const double w = area[i] * v(i, 0);
+    m[0] += w * dx * dx; m[1] += w * dx * dy; m[2] += w * dy * dy;
+  }
+  const double tr = 0.5 * (m[0] + m[2]);
+  const double dev = std::hypot(0.5 * (m[0] - m[2]), m[1]);
+  const double axisRatio = std::sqrt((tr + dev) / (tr - dev));
+  oops::Log::info() << "[skewed] axis ratio=" << axisRatio << std::endl;
+  EXPECT(axisRatio < 1.02);
+}
+
+// -----------------------------------------------------------------------------
+// Grid metric (W = cell areas), on partitioned geometries whose areas vary.
+// -----------------------------------------------------------------------------
+
+template <typename F>
+atlas::Field makeField(const atlas::FunctionSpace & fs, const std::string & name, int nz, F f) {
+  atlas::Field fld = fs.createField<double>(atlas::option::name(name) | atlas::option::levels(nz));
+  auto v = atlas::array::make_view<double, 2>(fld);
+  for (atlas::idx_t i = 0; i < fld.shape(0); ++i)
+    for (int k = 0; k < nz; ++k) v(i, k) = f(i, k);
+  return fld;
+}
+
+atlas::FieldSet asFieldSet(const atlas::Field & f) {
+  atlas::FieldSet fs; fs.add(f); return fs;
+}
+
+atlas::FieldSet copyOf(const atlas::FieldSet & in) {
+  atlas::FieldSet out; util::copyFieldSet(in, out); return out;
+}
+
+// Owned-node inner product, summed over all ranks.
+double globalInner(const atlas::FieldSet & a, const atlas::FieldSet & b,
+                   const atlas::FunctionSpace & fs) {
+  double s = innerProduct(a, b, fs);
+  oops::mpi::world().allReduceInPlace(s, eckit::mpi::Operation::SUM);
+  return s;
+}
+
+// Max |a - b| over owned nodes on all ranks, relative to max |a|.
+double globalRelDiff(const atlas::FieldSet & a, const atlas::FieldSet & b,
+                     const atlas::FunctionSpace & fs) {
+  const auto va = atlas::array::make_view<double, 2>(a.field(0));
+  const auto vb = atlas::array::make_view<double, 2>(b.field(0));
+  const auto ghost = atlas::array::make_view<int, 1>(fs.ghost());
+  double diff = 0.0;
+  double scale = 0.0;
+  for (atlas::idx_t i = 0; i < va.shape(0); ++i) {
+    if (ghost(i)) continue;
+    for (atlas::idx_t k = 0; k < va.shape(1); ++k) {
+      diff = std::max(diff, std::abs(va(i, k) - vb(i, k)));
+      scale = std::max(scale, std::abs(va(i, k)));
+    }
+  }
+  oops::mpi::world().allReduceInPlace(diff, eckit::mpi::Operation::MAX);
+  oops::mpi::world().allReduceInPlace(scale, eckit::mpi::Operation::MAX);
+  return scale > 0.0 ? diff / scale : diff;
+}
+
+struct MetricCase {
+  std::string name;
+  atlas::FunctionSpace fs;
+  oops::GeometryData * geom;
+  double L;
+};
+
+struct MetricGeoms {
+  std::unique_ptr<UnstructuredGeom> hub;
+  std::unique_ptr<TinyGeom> gauss;
+  std::vector<MetricCase> cases;
+};
+
+MetricGeoms makeMetricGeoms() {
+  MetricGeoms g;
+  g.hub = makeUnstructuredGeom(irregularHub(), oops::mpi::world(), true);
+  g.gauss = makeTinyGeom();
+  g.cases.push_back({"hub", g.hub->functionSpace, g.hub->geom.get(), 400.0e3});
+  g.cases.push_back({"gauss", g.gauss->functionSpace, g.gauss->geom.get(), 3000.0e3});
+  return g;
+}
+
+const int nLevels = 3;
+
+// Level-dependent horizontal scales.
+atlas::FieldSet hzScales(const atlas::FunctionSpace & fs, double L) {
+  return asFieldSet(makeField(fs, "hzScales", nLevels,
+    [&](atlas::idx_t, int k) { return L * (1.0 + 0.5 * k); }));
+}
+
+atlas::FieldSet testField(const atlas::FunctionSpace & fs, double phase) {
+  return asFieldSet(makeField(fs, "x", nLevels, [&](atlas::idx_t i, int k) {
+    return std::sin(0.37 * i + phase) + 0.5 * std::cos(1.3 * k - 0.11 * i + phase); }));
+}
+
+CASE("metric: the horizontal square root is self-adjoint where cell area varies") {
+  MetricGeoms g = makeMetricGeoms();
+  for (const MetricCase & c : g.cases) {
+    oops::Diffusion diffusion(*c.geom);
+    diffusion.setParameters(hzScales(c.fs, c.L));
+
+    const atlas::FieldSet x = testField(c.fs, 0.7);
+    const atlas::FieldSet y = testField(c.fs, -0.3);
+    const oops::Diffusion::Mode mode = oops::Diffusion::Mode::HorizontalOnly;
+
+    // <x, S y> = <S x, y> with the same routine on both sides
+    atlas::FieldSet Sx = copyOf(x); diffusion.multiplySqrt(Sx, mode);
+    atlas::FieldSet Sy = copyOf(y); diffusion.multiplySqrt(Sy, mode);
+    const double lhs = globalInner(x, Sy, c.fs);
+    const double rhs = globalInner(Sx, y, c.fs);
+    const double symErr = std::abs(lhs - rhs) / std::abs(lhs);
+
+    // Control: the smoother itself is not symmetric.
+    atlas::FieldSet Mx = copyOf(x); diffusion.multiply(Mx, mode);
+    atlas::FieldSet My = copyOf(y); diffusion.multiply(My, mode);
+    const double xMy = globalInner(x, My, c.fs);
+    const double smootherErr = std::abs(xMy - globalInner(Mx, y, c.fs)) / std::abs(xMy);
+
+    oops::Log::info() << "[" << c.name << "] sqrt sym err=" << symErr
+                      << "  smoother sym err=" << smootherErr << std::endl;
+    EXPECT(symErr < 1e-12);
+    EXPECT(smootherErr > 1e3 * symErr);
+  }
+}
+
+CASE("metric: the square-root pair is the smoother conjugated by W^1/2") {
+  // SqrtAD followed by Sqrt equals W^1/2 M W^-1/2, with M the smoother.
+  MetricGeoms g = makeMetricGeoms();
+  for (const MetricCase & c : g.cases) {
+    oops::Diffusion diffusion(*c.geom);
+    diffusion.setParameters(hzScales(c.fs, c.L));
+    const oops::Diffusion::Mode mode = oops::Diffusion::Mode::HorizontalOnly;
+    const auto inv = atlas::array::make_view<double, 1>(diffusion.inverseArea());
+
+    const atlas::FieldSet x = testField(c.fs, 0.2);
+    atlas::FieldSet pair = copyOf(x);
+    diffusion.multiplySqrtAD(pair, mode);
+    diffusion.multiplySqrt(pair, mode);
+
+    atlas::FieldSet conj = copyOf(x);
+    {
+      auto v = atlas::array::make_view<double, 2>(conj.field(0));
+      for (atlas::idx_t i = 0; i < v.shape(0); ++i)
+        for (int k = 0; k < nLevels; ++k) v(i, k) *= std::sqrt(inv(i));
+      conj.field(0).set_dirty();
+    }
+    diffusion.multiply(conj, mode);
+    {
+      auto v = atlas::array::make_view<double, 2>(conj.field(0));
+      for (atlas::idx_t i = 0; i < v.shape(0); ++i)
+        for (int k = 0; k < nLevels; ++k) v(i, k) *= inv(i) > 0.0 ? 1.0 / std::sqrt(inv(i)) : 0.0;
+    }
+
+    atlas::FieldSet sym = copyOf(x);
+    diffusion.multiply(sym, mode, true);
+
+    const double err = globalRelDiff(pair, conj, c.fs);
+    const double symErr = globalRelDiff(pair, sym, c.fs);
+    oops::Log::info() << "[" << c.name << "] |Sqrt SqrtAD x - W^1/2 L W^-1/2 x| / |.|=" << err
+                      << "  |Sqrt SqrtAD x - multiply(x, symmetric)| / |.|=" << symErr << std::endl;
+    EXPECT(err < 1e-12);
+    EXPECT(symErr < 1e-12);
+  }
+}
+
+CASE("metric: the smoother conserves the area-weighted integral and keeps constants") {
+  MetricGeoms g = makeMetricGeoms();
+  for (const MetricCase & c : g.cases) {
+    oops::Diffusion diffusion(*c.geom);
+    diffusion.setParameters(hzScales(c.fs, c.L));
+    const oops::Diffusion::Mode mode = oops::Diffusion::Mode::HorizontalOnly;
+    const auto inv = atlas::array::make_view<double, 1>(diffusion.inverseArea());
+    const auto ghost = atlas::array::make_view<int, 1>(c.fs.ghost());
+
+    auto integral = [&](const atlas::FieldSet & f, int k) {
+      const auto v = atlas::array::make_view<double, 2>(f.field(0));
+      double s = 0.0;
+      for (atlas::idx_t i = 0; i < v.shape(0); ++i)
+        if (!ghost(i) && inv(i) > 0.0) s += v(i, k) / inv(i);
+      oops::mpi::world().allReduceInPlace(s, eckit::mpi::Operation::SUM);
+      return s;
+    };
+
+    const atlas::FieldSet x = testField(c.fs, 1.1);
+    atlas::FieldSet Mx = copyOf(x); diffusion.multiply(Mx, mode);
+    for (int k = 0; k < nLevels; ++k) {
+      const double before = integral(x, k), after = integral(Mx, k);
+      oops::Log::info() << "[" << c.name << "] level " << k << " area integral "
+                        << before << " -> " << after << std::endl;
+      EXPECT(std::abs(after - before) < 1e-12 * std::abs(before) + 1e-12);
+    }
+
+    atlas::FieldSet one =
+        asFieldSet(makeField(c.fs, "x", nLevels, [](atlas::idx_t, int) { return 1.0; }));
+    atlas::FieldSet Mone = copyOf(one); diffusion.multiply(Mone, mode);
+    EXPECT(globalRelDiff(one, Mone, c.fs) < 1e-13);
+  }
+}
+
+CASE("metric: Split3D multiplySqrt and multiplySqrtAD are mutual adjoints") {
+  // Scales vary by level and node, so hz and vt do not commute.
+  MetricGeoms g = makeMetricGeoms();
+  for (const MetricCase & c : g.cases) {
+    for (oops::Diffusion::VerticalMethod vtMethod : {oops::Diffusion::VerticalMethod::Explicit,
+                          oops::Diffusion::VerticalMethod::Implicit}) {
+      oops::Diffusion diffusion(*c.geom);
+      atlas::FieldSet params = hzScales(c.fs, c.L);
+      params.add(makeField(c.fs, "vtScales", nLevels,
+        [](atlas::idx_t i, int) { return 1.0 + 0.5 * ((i % 5) / 4.0); }));
+      diffusion.setParameters(params, vtMethod, 4);
+
+      const atlas::FieldSet x = testField(c.fs, 0.4);
+      const atlas::FieldSet y = testField(c.fs, -1.2);
+      atlas::FieldSet TLy = copyOf(y); diffusion.multiplySqrt(TLy);
+      atlas::FieldSet ADx = copyOf(x); diffusion.multiplySqrtAD(ADx);
+      atlas::FieldSet TLx = copyOf(x); diffusion.multiplySqrt(TLx);
+
+      const double lhs = globalInner(x, TLy, c.fs);
+      const double rhs = globalInner(ADx, y, c.fs);
+      const double err = std::abs(lhs - rhs) / std::abs(lhs);
+      const double nonCommute = globalRelDiff(TLx, ADx, c.fs);
+      atlas::FieldSet pair = copyOf(x);
+      diffusion.multiplySqrtAD(pair);
+      diffusion.multiplySqrt(pair);
+      atlas::FieldSet sym = copyOf(x);
+      diffusion.multiply(sym, oops::Diffusion::Mode::Split3D, true);
+      const double symErr = globalRelDiff(pair, sym, c.fs);
+      oops::Log::info() << "[" << c.name << "] vt "
+                        << (vtMethod == oops::Diffusion::VerticalMethod::Explicit ?
+                            "explicit" : "implicit")
+                        << "  adjoint err=" << err << "  |Sqrt x - SqrtAD x|/|.|=" << nonCommute
+                        << std::endl;
+      EXPECT(err < 1e-12);
+      EXPECT(nonCommute > 1e-6);
+      EXPECT(symErr < 1e-12);
+    }
+  }
+}
+
+CASE("horizontal: smoothing creates no new extrema on hex, irregular and Gaussian meshes") {
+  std::unique_ptr<UnstructuredGeom> hex =
+      makeUnstructuredGeom(hexLattice(21, 21, 2.0, -20.0, -20.0), oops::mpi::world(), true);
+  MetricGeoms g = makeMetricGeoms();
+  g.cases.push_back({"hex", hex->functionSpace, hex->geom.get(), 400.0e3});
+  for (const MetricCase & c : g.cases) {
+    oops::Diffusion diffusion(*c.geom);
+    diffusion.setParameters(hzScales(c.fs, c.L));
+    const auto ghost = atlas::array::make_view<int, 1>(c.fs.ghost());
+    const auto lonlat = atlas::array::make_view<double, 2>(c.fs.lonlat());
+
+    // grid-scale noise, defined from position so ghosts match their owners
+    const atlas::FieldSet x = asFieldSet(makeField(c.fs, "x", nLevels, [&](atlas::idx_t i, int k) {
+      return std::sin(97.0 * lonlat(i, 0) + 89.0 * lonlat(i, 1) + k); }));
+    atlas::FieldSet Mx = copyOf(x);
+    diffusion.multiply(Mx, oops::Diffusion::Mode::HorizontalOnly);
+
+    const auto vx = atlas::array::make_view<double, 2>(x.field(0));
+    const auto vm = atlas::array::make_view<double, 2>(Mx.field(0));
+    double over = 0.0;
+    for (int k = 0; k < nLevels; ++k) {
+      double xmin = 1e300, xmax = -1e300, mmin = 1e300, mmax = -1e300;
+      for (atlas::idx_t i = 0; i < vx.shape(0); ++i) {
+        if (ghost(i)) continue;
+        xmin = std::min(xmin, vx(i, k)); xmax = std::max(xmax, vx(i, k));
+        mmin = std::min(mmin, vm(i, k)); mmax = std::max(mmax, vm(i, k));
+      }
+      oops::mpi::world().allReduceInPlace(xmin, eckit::mpi::Operation::MIN);
+      oops::mpi::world().allReduceInPlace(mmin, eckit::mpi::Operation::MIN);
+      oops::mpi::world().allReduceInPlace(xmax, eckit::mpi::Operation::MAX);
+      oops::mpi::world().allReduceInPlace(mmax, eckit::mpi::Operation::MAX);
+      over = std::max({over, mmax - xmax, xmin - mmin});
+    }
+    oops::Log::info() << "[" << c.name << "] overshoot beyond input range=" << over << std::endl;
+    EXPECT(over < 1e-12);
+  }
+}
+
+CASE("metric: model-supplied area, masked nodes") {
+  std::unique_ptr<UnstructuredGeom> g =
+      makeUnstructuredGeom(irregularHub(), oops::mpi::world(), true);
+  const atlas::FunctionSpace fs = g->functionSpace;
+  const auto ghost = atlas::array::make_view<int, 1>(fs.ghost());
+  const auto lonlat = atlas::array::make_view<double, 2>(fs.lonlat());
+
+  // area from position on owned nodes, garbage on ghosts: Diffusion must exchange it
+  atlas::Field area = fs.createField<double>(atlas::option::name("area")
+                                             | atlas::option::levels(1));
+  auto va = atlas::array::make_view<double, 2>(area);
+  for (atlas::idx_t i = 0; i < va.shape(0); ++i)
+    va(i, 0) = ghost(i) ? 1.0 : 1.0e10 * (1.5 + std::sin(0.3 * lonlat(i, 0) + 0.2 * lonlat(i, 1)));
+  g->fieldset.add(area);
+  oops::GeometryData geom(fs, g->fieldset, true, oops::mpi::world());
+
+  oops::Diffusion diffusion(geom);
+  atlas::FieldSet params = hzScales(fs, 400.0e3);
+  auto vp = atlas::array::make_view<double, 2>(params.field(0));
+  auto masked = [&](atlas::idx_t i) { return std::abs(lonlat(i, 1) - 4.2) < 1.0; };
+  for (atlas::idx_t i = 0; i < vp.shape(0); ++i) {
+    if (!masked(i)) continue;
+    for (int k = 0; k < nLevels; ++k) vp(i, k) = 0.0;
+  }
+  params.field(0).set_dirty();
+  diffusion.setParameters(params);
+  const oops::Diffusion::Mode mode = oops::Diffusion::Mode::HorizontalOnly;
+
+  const auto inv = atlas::array::make_view<double, 1>(diffusion.inverseArea());
+  double areaErr = 0.0;
+  for (atlas::idx_t i = 0; i < inv.shape(0); ++i)
+    if (!ghost(i)) areaErr = std::max(areaErr, std::abs(inv(i) * va(i, 0) - 1.0));
+  EXPECT(areaErr < 1e-14);
+
+  const atlas::FieldSet x = testField(fs, 0.7);
+  const atlas::FieldSet y = testField(fs, -0.3);
+  atlas::FieldSet Sx = copyOf(x); diffusion.multiplySqrt(Sx, mode);
+  atlas::FieldSet Sy = copyOf(y); diffusion.multiplySqrt(Sy, mode);
+  const double symErr = std::abs(globalInner(x, Sy, fs) - globalInner(Sx, y, fs))
+                        / std::abs(globalInner(x, Sy, fs));
+  oops::Log::info() << "[supplied area, masked] sqrt sym err=" << symErr << std::endl;
+  EXPECT(symErr < 1e-12);
+
+  // masked nodes are left alone by both operators
+  atlas::FieldSet Mx = copyOf(x); diffusion.multiply(Mx, mode);
+  const auto vx = atlas::array::make_view<double, 2>(x.field(0));
+  const auto vs = atlas::array::make_view<double, 2>(Sx.field(0));
+  const auto vm = atlas::array::make_view<double, 2>(Mx.field(0));
+  int nMasked = 0;
+  for (atlas::idx_t i = 0; i < vx.shape(0); ++i) {
+    if (ghost(i) || !masked(i)) continue;
+    ++nMasked;
+    for (int k = 0; k < nLevels; ++k) {
+      EXPECT_EQUAL(vs(i, k), vx(i, k));
+      EXPECT_EQUAL(vm(i, k), vx(i, k));
+    }
+  }
+  oops::mpi::world().allReduceInPlace(nMasked, eckit::mpi::Operation::SUM);
+  EXPECT(nMasked > 0);
 }
 
 }  // namespace
