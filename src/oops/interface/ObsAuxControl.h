@@ -42,7 +42,7 @@ class ObsAuxControl : public util::Printable,
   static const std::string classname() {return "oops::ObsAuxControl";}
 
   /// Constructor for specified ObsSpace \p os and \p params
-  ObsAuxControl(const ObsSpace<OBS> & os, const eckit::Configuration &);
+  ObsAuxControl(const interface::ObsSpace<OBS> & os, const eckit::Configuration &);
   /// Creates ObsAuxControl with the same structure as \p other.
   /// Copies \p other if \p copy is true, otherwise creates zero ObsAuxControl
   explicit ObsAuxControl(const ObsAuxControl &, const bool copy = true);
@@ -55,7 +55,7 @@ class ObsAuxControl : public util::Printable,
   ObsAuxControl_ & obsauxcontrol() {return *aux_;}
 
   const eckit::Configuration & config() const {return config_;}
-  const ObsSpace<OBS> & obspace() const {return obspace_;}
+  const interface::ObsSpace<OBS> & obspace() const {return obspace_;}
 
   /// Read this ObsAuxControl from file
   void read(const eckit::Configuration &);
@@ -76,13 +76,14 @@ class ObsAuxControl : public util::Printable,
   void print(std::ostream &) const;
   std::unique_ptr<ObsAuxControl_> aux_;
   const eckit::LocalConfiguration config_;
-  const ObsSpace<OBS> & obspace_;
+  const interface::ObsSpace<OBS> & obspace_;
 };
 
 // =============================================================================
 
 template<typename OBS>
-ObsAuxControl<OBS>::ObsAuxControl(const ObsSpace<OBS> & os, const eckit::Configuration & config)
+ObsAuxControl<OBS>::ObsAuxControl(const interface::ObsSpace<OBS> & os,
+                                  const eckit::Configuration & config)
   : aux_(), config_(config), obspace_(os)
 {
   Log::trace() << "ObsAuxControl<OBS>::ObsAuxControl starting" << std::endl;

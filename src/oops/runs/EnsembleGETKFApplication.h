@@ -82,7 +82,6 @@ class EnsembleForecastApplication : public Application {
     std::string faceNameStr = "face_member_" + std::to_string(subrank);
     char const *faceName = faceNameStr.c_str();
     eckit::mpi::Comm & faceMember = this->getComm().split(subrank, faceName);
-    const int subface = faceMember.rank();
 
 //  Each member uses a different configuration:
     eckit::PathName confPath = files[mymember-1];

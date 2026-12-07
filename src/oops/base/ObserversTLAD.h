@@ -23,7 +23,6 @@
 #include "oops/base/GetValueTLADs.h"
 #include "oops/base/ObsAuxControls.h"
 #include "oops/base/ObsAuxIncrements.h"
-#include "oops/base/Observers.h"
 #include "oops/base/ObserverTLAD.h"
 #include "oops/base/ObsSpaces.h"
 #include "oops/base/PostProcessorTLAD.h"
@@ -46,6 +45,7 @@ class ObserversTLAD {
   typedef ObsAuxIncrements<OBS>       ObsAuxIncrs_;
   typedef ObsDataVector<OBS, int>     ObsDataInt_;
   typedef ObserverTLAD<MODEL, OBS>    ObserverTLAD_;
+  typedef ObsSpace<OBS>               ObsSpace_;
   typedef ObsSpaces<OBS>              ObsSpaces_;
   typedef PostProcessorTLAD<MODEL>    PostProcTLAD_;
 
@@ -66,7 +66,6 @@ class ObserversTLAD {
   const std::shared_ptr<GetValueTLADs_> & posts() {return posts_;}
 
  private:
-  std::vector<eckit::LocalConfiguration> obsconfs_;
   std::vector<std::unique_ptr<ObserverTLAD_>>  observers_;
   std::shared_ptr<GetValueTLADs_> posts_;
   util::DateTime winbgn_;
@@ -77,17 +76,16 @@ class ObserversTLAD {
 // -----------------------------------------------------------------------------
 template <typename MODEL, typename OBS>
 ObserversTLAD<MODEL, OBS>::ObserversTLAD(const ObsSpaces_ & obspaces,
-                                         const eckit::Configuration & config)
-  : obsconfs_(config.getSubConfigurations("observers")),
-    observers_(), winbgn_(obspaces.windowStart()), winend_(obspaces.windowEnd()),
-    getValuesConf_(config.getSubConfiguration("get values"))
+                                         const eckit::Configuration & gvconf)
+  : observers_(), winbgn_(obspaces.windowStart()), winend_(obspaces.windowEnd()),
+    getValuesConf_(gvconf)
 {
   Log::trace() << "ObserversTLAD<MODEL, OBS>::ObserversTLAD start" << std::endl;
-  for (size_t jj = 0; jj < obspaces.size(); ++jj) {
-    const bool passive = obsconfs_[jj].getBool("monitoring only", false);
+  for (const std::shared_ptr<ObsSpace_> & obspace : obspaces) {
+    const bool passive = obspace->obs_config().getBool("monitoring only", false);
     std::unique_ptr<ObserverTLAD_> tmp;
     if (!passive) {
-      tmp.reset(new ObserverTLAD_(obspaces[jj], obsconfs_[jj]));
+      tmp.reset(new ObserverTLAD_(*obspace, obspace->obs_config()));
     }
     observers_.push_back(std::move(tmp));
   }

@@ -32,13 +32,13 @@ template <typename OBS>
 class ObsAuxControls : public util::Printable,
                        public util::Serializable {
   typedef ObsAuxControl<OBS>       ObsAuxControl_;
+  typedef ObsSpace<OBS>            ObsSpace_;
   typedef ObsSpaces<OBS>           ObsSpaces_;
 
  public:
   static const std::string classname() {return "oops::ObsAuxControls";}
 
-  ObsAuxControls(const ObsSpaces_ &, const eckit::Configuration &);
-  ObsAuxControls(const ObsSpaces_ &, const std::vector<eckit::Configuration> &);
+  explicit ObsAuxControls(const ObsSpaces_ &);
   explicit ObsAuxControls(const ObsAuxControls &, const bool copy = true);
   ~ObsAuxControls();
 
@@ -67,29 +67,11 @@ class ObsAuxControls : public util::Printable,
 // =============================================================================
 
 template<typename OBS>
-ObsAuxControls<OBS>::ObsAuxControls(const ObsSpaces_ & odb,
-                                    const std::vector<eckit::Configuration> & configs)
-  : auxs_(0)
-{
-  Log::trace() << "ObsAuxControls<OBS>::ObsAuxControls vect start" << std::endl;
-  ASSERT(odb.size() == configs.size());
-  for (std::size_t jobs = 0; jobs < configs.size(); ++jobs) {
-    auxs_.push_back(std::unique_ptr<ObsAuxControl_>(new ObsAuxControl_(odb[jobs], configs[jobs])));
-  }
-  Log::trace() << "ObsAuxControls<OBS>::ObsAuxControls vect done" << std::endl;
-}
-
-// -----------------------------------------------------------------------------
-
-template<typename OBS>
-ObsAuxControls<OBS>::ObsAuxControls(const ObsSpaces_ & odb, const eckit::Configuration & conf)
-  : auxs_(0)
-{
+ObsAuxControls<OBS>::ObsAuxControls(const ObsSpaces_ & odb) : auxs_(0) {
   Log::trace() << "ObsAuxControls<OBS>::ObsAuxControls start" << std::endl;
-  std::vector<eckit::LocalConfiguration> obsconf = conf.getSubConfigurations();
-  for (std::size_t jobs = 0; jobs < obsconf.size(); ++jobs) {
-    eckit::LocalConfiguration obsauxconf = obsconf[jobs].getSubConfiguration("obs bias");
-    auxs_.push_back(std::unique_ptr<ObsAuxControl_>(new ObsAuxControl_(odb[jobs], obsauxconf)));
+  for (const std::shared_ptr<ObsSpace_> & obspace : odb) {
+    eckit::LocalConfiguration obsauxconf = obspace->obs_config().getSubConfiguration("obs bias");
+    auxs_.push_back(std::unique_ptr<ObsAuxControl_>(new ObsAuxControl_(*obspace, obsauxconf)));
   }
   Log::trace() << "ObsAuxControls<OBS>::ObsAuxControls done" << std::endl;
 }

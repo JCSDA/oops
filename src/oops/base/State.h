@@ -31,7 +31,6 @@ namespace oops {
 // -----------------------------------------------------------------------------
 template <typename MODEL>
 class State : public interface::State<MODEL> {
-  typedef typename MODEL::State              State_;
   typedef Geometry<MODEL>                    Geometry_;
 
  public:

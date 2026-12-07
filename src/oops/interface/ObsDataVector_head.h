@@ -16,7 +16,11 @@
 #include "oops/util/Printable.h"
 
 namespace oops {
+
+namespace interface {
   template <typename OBS> class ObsSpace;
+}
+
   template <typename OBS> class ObsVector;
   class ObsVariables;
 
@@ -36,8 +40,8 @@ class ObsDataVector : public util::Printable,
   /// Constructor for specified ObsSpace \p os, with \p variables. If the group \p name is
   /// specified, the data is read from ObsSpace for specified variables and group.
   /// Otherwise ObsDataVector is allocated for specified variables and filled with zeros.
-  ObsDataVector(const ObsSpace<OBS> & os, const ObsVariables & vars,
-                         const std::string name = "");
+  ObsDataVector(const interface::ObsSpace<OBS> & os, const ObsVariables & vars,
+                const std::string name = "");
   /// Copy constructor from \p other
   ObsDataVector(const ObsDataVector & other);
   /// Constructor from \p other ObsVector. ObsDataVector is created with variables from ObsVector

@@ -50,6 +50,7 @@ class NonlinearEnsembleObservers : public EnsembleObserversBase<MODEL, OBS> {
   using typename Base_::ObsErrors_;
   using typename Base_::Observations_;
   using typename Base_::ObsSpaces_;
+  using typename Base_::ObsSpace_;
   using typename Base_::StateSet_;
 
  public:
@@ -73,7 +74,7 @@ void NonlinearEnsembleObservers<MODEL, OBS>::computeHofX(const StateSet_ & ens_x
   Observations_ y_mean_xb(this->obspaces_);
 
   // Initialize R_ anew for each iteration
-  this->R_.reset(new ObsErrors_(this->observersconf_, this->obspaces_));
+  this->R_.reset(new ObsErrors_(this->obspaces_));
 
   // compute and save H(x) for the mean state
   std::vector<util::DateTime> times = xxmean.times();
@@ -86,7 +87,7 @@ void NonlinearEnsembleObservers<MODEL, OBS>::computeHofX(const StateSet_ & ens_x
   // processed in H(x).
   util::Duration default_tstep = (this->obspaces_.windowEnd() - this->obspaces_.windowStart()) * 2;
   const ModelAux_ moderr0(this->geometry_, eckit::LocalConfiguration());
-  ObsAux_  obsaux0(this->obspaces_, this->observersconf_);
+  ObsAux_  obsaux0(this->obspaces_);
 
   // save QC filters, obs bias, ob errors for H(mean(Xb) (H(x_i) are saved separately)
   eckit::LocalConfiguration config;
@@ -116,11 +117,11 @@ void NonlinearEnsembleObservers<MODEL, OBS>::computeHofX(const StateSet_ & ens_x
   // use temporary objects for QC flags and obs errors for ensemble members
   // to avoid overwriting the ones from the H(mean(Xb)) calculation
   std::vector<ObsDataInt_> qcflags;
-  for (size_t jobs = 0; jobs < this->obspaces_.size(); ++jobs) {
-    ObsDataInt_ flags(this->obspaces_[jobs], this->obspaces_[jobs].obsvariables());
+  for (const std::shared_ptr<ObsSpace_> & obspace : this->obspaces_) {
+    ObsDataInt_ flags(*obspace, obspace->obsvariables());
     qcflags.push_back(flags);
   }
-  ObsErrors_ Rmat(this->observersconf_, this->obspaces_);
+  ObsErrors_ Rmat(this->obspaces_);
 
   // modulation infrastructure (only used when this->modulated_ is true)
   Increment4D_ dx(this->geometry_, this->modulated_ ? this->incvars_ : ens_xx.variables(),
@@ -142,7 +143,7 @@ void NonlinearEnsembleObservers<MODEL, OBS>::computeHofX(const StateSet_ & ens_x
 
     const ModelAux_ moderr(this->geometry_, eckit::LocalConfiguration());
     // Non-const: H(x) may cold-start VarBC coefficients that have no prior value.
-    ObsAux_  obsaux(this->obspaces_, this->observersconf_);
+    ObsAux_  obsaux(this->obspaces_);
 
     // Construct a single-member StateSet and populate it from ens_xx
     StateSet_ member_xx(this->geometry_, ens_xx.variables(), times, ens_xx.commTime());

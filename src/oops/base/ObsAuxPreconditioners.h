@@ -28,7 +28,6 @@ template <typename OBS>
 class ObsAuxPreconditioners : public util::Printable {
   typedef ObsAuxPreconditioner<OBS>    ObsAuxPreconditioner_;
   typedef ObsAuxIncrements<OBS>        ObsAuxIncrements_;
-  typedef ObsSpaces<OBS>               ObsSpaces_;
 
  public:
   static const std::string classname() {return "oops::ObsAuxPreconditioners";}
@@ -59,7 +58,7 @@ ObsAuxPreconditioners<OBS>::ObsAuxPreconditioners(std::vector<ObsAuxPrecondition
 
 template<typename OBS>
 void ObsAuxPreconditioners<OBS>::multiply(const ObsAuxIncrements_ & dx1,
-                                       ObsAuxIncrements_ & dx2) const {
+                                          ObsAuxIncrements_ & dx2) const {
   Log::trace() << "ObsAuxPreconditioners<OBS>::multiply starting" << std::endl;
   ASSERT(dx1.size() == dx2.size() && precond_.size() == dx1.size());
   for (std::size_t jobs = 0; jobs < dx1.size(); ++jobs) {

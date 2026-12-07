@@ -51,6 +51,7 @@ class Observers {
   typedef Observations<OBS>             Observations_;
   typedef Observer<MODEL, OBS>          Observer_;
   typedef ObsOperatorBase<OBS>          ObsOperatorBase_;
+  typedef ObsSpace<OBS>                 ObsSpace_;
   typedef ObsSpaces<OBS>                ObsSpaces_;
   typedef ObsVector<OBS>                ObsVector_;
   typedef State<MODEL>                  State_;
@@ -59,8 +60,7 @@ class Observers {
   template <typename DATA> using ObsDataVec_ = std::vector<ObsData_<DATA>>;
 
  public:
-  Observers(const ObsSpaces_ &, const eckit::Configuration &,
-            std::vector<std::unique_ptr<ObsOperatorBase_>> obsOpBases = {});
+  Observers(const ObsSpaces_ &, const eckit::Configuration &);
 
 /// \brief Initializes variables, obs bias, obs filters (could be different for
 /// different iterations
@@ -76,30 +76,24 @@ class Observers {
 
   void updateObservers(const eckit::Configuration &);
 
+  size_t size() const {return observers_.size();}
+
  private:
   std::vector<std::unique_ptr<Observer_>>  observers_;
   eckit::LocalConfiguration getValuesConf_;
-  std::vector<eckit::LocalConfiguration> obsconfs_;
   std::shared_ptr<GetValuePosts_> posts_;
 };
 
 // -----------------------------------------------------------------------------
 
 template <typename MODEL, typename OBS>
-Observers<MODEL, OBS>::Observers(const ObsSpaces_ & obspaces, const eckit::Configuration & config,
-                                 std::vector<std::unique_ptr<ObsOperatorBase_>> obsOpBases)
-  : observers_(), getValuesConf_(config.getSubConfiguration("get values")),
-    obsconfs_(config.getSubConfigurations("observers")),
-    posts_(new GetValuePosts_(getValuesConf_))
+Observers<MODEL, OBS>::Observers(const ObsSpaces_ & obspaces, const eckit::Configuration & gvconf)
+  : observers_(), getValuesConf_(gvconf), posts_(new GetValuePosts_(gvconf))
 {
   Log::trace() << "Observers<MODEL, OBS>::Observers start" << std::endl;
-
-  if (obsOpBases.size() != obspaces.size()) obsOpBases.resize(obspaces.size());
-  ASSERT(obspaces.size() == obsconfs_.size());
-  for (size_t jj = 0; jj < obspaces.size(); ++jj) {
-    observers_.emplace_back(new Observer_(obspaces[jj], obsconfs_[jj], std::move(obsOpBases[jj])));
+  for (const std::shared_ptr<ObsSpace_> & obspace : obspaces) {
+    observers_.emplace_back(new Observer_(*obspace, obspace->obs_config()));
   }
-
   Log::trace() << "Observers<MODEL, OBS>::Observers done" << std::endl;
 }
 
@@ -114,10 +108,7 @@ void Observers<MODEL, OBS>::initialize(const Geometry_ & geom, ObsAuxCtrls_ & ob
   posts_->clear();
   for (size_t jj = 0; jj < observers_.size(); ++jj) {
     auto getval = observers_[jj]->initialize(geom, obsaux[jj], Rmat[jj], conf);
-    if (getval) {
-      // getval will be nullptr if observer is initialized with a GeoVaLs file
-      posts_->append(getval);
-    }
+    posts_->append(getval);
   }
   pp.enrollProcessor(posts_);
 

@@ -50,9 +50,8 @@ template <typename MODEL, typename OBS> void testObsLocalization() {
   Geometry_ geometry(geometryConfig, oops::mpi::world());
 
   // loop over all obs spaces
-  for (size_t jj = 0; jj < Test_::obspace().size(); ++jj) {
-    const ObsSpace_ & obspace = Test_::obspace()[jj];
-
+  size_t jj = 0;
+  for (const std::shared_ptr<ObsSpace_> & obspace : Test_::obspace()) {
     // retrieve and loop through all localizations in this obspace
     std::vector<eckit::LocalConfiguration> obsLocConfigs =
                         Test_::config(jj).getSubConfigurations("obs localizations");
@@ -115,11 +114,11 @@ template <typename MODEL, typename OBS> void testObsLocalization() {
       if (locconf.has("distance type"))
         testconf.set("distance type", locconf.getString("distance type"));
 
-      std::unique_ptr<ObsLocalization_> obsloc(new ObsLocalization_(testconf, obspace));
+      std::unique_ptr<ObsLocalization_> obsloc(new ObsLocalization_(testconf, *obspace));
       oops::Log::info() << "Testing obs-space localization: " << *obsloc << std::endl;
 
-      ObsVector_ locvector(obspace);
-      ObsVector_ obsvector(obspace);
+      ObsVector_ locvector(*obspace);
+      ObsVector_ obsvector(*obspace);
 
       size_t total_tested = 0;
       std::vector<size_t> nobs_local(nobs_local_ref.size(), 0);
@@ -168,6 +167,7 @@ template <typename MODEL, typename OBS> void testObsLocalization() {
         }
       }
     }
+    ++jj;
   }
 }
 

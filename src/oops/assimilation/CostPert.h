@@ -139,9 +139,7 @@ double CostPert<MODEL, OBS, J>::evaluate(CtrlVar_ & fguess,
     std::shared_ptr<ModelAuxControl_>
             modBias(new ModelAuxControl_(this->jb().jbState().geometry(),
                                          memConf_.getSubConfiguration("model aux error")));
-    std::shared_ptr<ObsAuxControls_>
-            obsBias(new ObsAuxControls_(this->jo().obspaces(),
-                                        memConf_.getSubConfiguration("observations.observers")));
+    std::shared_ptr<ObsAuxControls_> obsBias(new ObsAuxControls_(this->jo().obspaces()));
     std::shared_ptr<State4D_>
             state(new State4D_(this->jb().jbState().geometry(),
                                eckit::LocalConfiguration(memConf_, "background")));

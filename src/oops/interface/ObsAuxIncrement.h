@@ -48,7 +48,7 @@ class ObsAuxIncrement : public util::Printable,
   static const std::string classname() {return "oops::ObsAuxIncrement";}
 
   /// Constructor for specified ObsSpace \p os and \p params
-  ObsAuxIncrement(const ObsSpace<OBS> & os, const eckit::Configuration &);
+  ObsAuxIncrement(const interface::ObsSpace<OBS> & os, const eckit::Configuration &);
   /// Copies \p other if \p copy is true, otherwise creates zero ObsAuxIncrement
   /// of the same size as \p other.
   ObsAuxIncrement(const ObsAuxIncrement & other, const bool copy = true);
@@ -104,7 +104,7 @@ ObsAuxControl<OBS> & operator+=(ObsAuxControl<OBS> & xx, const ObsAuxIncrement<O
 // =============================================================================
 
 template<typename OBS>
-ObsAuxIncrement<OBS>::ObsAuxIncrement(const ObsSpace<OBS> & os,
+ObsAuxIncrement<OBS>::ObsAuxIncrement(const interface::ObsSpace<OBS> & os,
                                       const eckit::Configuration & config) : aux_()
 {
   Log::trace() << "ObsAuxIncrement<OBS>::ObsAuxIncrement starting" << std::endl;

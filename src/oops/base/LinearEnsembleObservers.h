@@ -128,7 +128,7 @@ void LinearEnsembleObservers<MODEL, OBS>::computeHofX(const StateSet_ & ens_xx,
   Observations_ y_mean_xb(this->obspaces_);
 
   // Initialize R_ anew for each iteration
-  this->R_.reset(new ObsErrors_(this->observersconf_, this->obspaces_));
+  this->R_.reset(new ObsErrors_(this->obspaces_));
 
   const std::vector<util::DateTime> times = ens_xx.times();
   const util::Duration flength = times[times.size() - 1] - times[0];
@@ -138,8 +138,8 @@ void LinearEnsembleObservers<MODEL, OBS>::computeHofX(const StateSet_ & ens_xx,
                                         - this->obspaces_.windowStart()) * 2;
   const ModelAux_ moderr(this->geometry_, eckit::LocalConfiguration());
   const ModelAuxInc_  moderrinc(this->geometry_, eckit::LocalConfiguration());
-  ObsAux_  obsaux(this->obspaces_, this->observersconf_);
-  const ObsAuxInc_  obsauxinc(this->obspaces_, this->observersconf_);
+  ObsAux_ obsaux(this->obspaces_);
+  const ObsAuxInc_ obsauxinc(this->obspaces_);
 
   // set up postprocessors for the linear model run on ensemble perturbations
   PostProcessor<Increment_> posttl;
@@ -163,8 +163,9 @@ void LinearEnsembleObservers<MODEL, OBS>::computeHofX(const StateSet_ & ens_xx,
   this->computeHofX4D(config, xxmean, y_mean_xb, flength, default_tstep, obsaux, moderr,
                       *this->R_, this->qcflags_,
                       [&](PostProcessor<State_ > & post) {
-                        linear_hofx_ = std::make_unique<ObserversTLAD_>(this->obspaces_,
-                                                                        this->obsconf_);
+                        const eckit::LocalConfiguration gvConf =
+                            this->obsconf_.getSubConfiguration("get values");
+                        linear_hofx_ = std::make_unique<ObserversTLAD_>(this->obspaces_, gvConf);
                         linear_hofx_->initializeTraj(this->geometry_, obsaux, posttraj);
                         post.enrollProcessor(new TrajectorySaver<MODEL>(
                             eckit::LocalConfiguration(), this->geometry_, posttraj));

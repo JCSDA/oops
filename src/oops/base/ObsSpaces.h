@@ -22,7 +22,7 @@
 #include "eckit/config/LocalConfiguration.h"
 #include "eckit/exception/Exceptions.h"
 
-#include "oops/interface/ObsSpace.h"
+#include "oops/base/ObsSpace.h"
 #include "oops/mpi/mpi.h"
 #include "oops/util/ConfigFunctions.h"  // for vectoriseAndFilter
 #include "oops/util/DateTime.h"
@@ -93,7 +93,8 @@ inline void applyObsSpaceDefaults(const eckit::Configuration & sectionConf,
 template <typename OBS>
 class ObsSpaces : public util::Printable,
                   private util::ObjectCounter<ObsSpaces<OBS> > {
-  typedef ObsSpace<OBS>                   ObsSpace_;
+  typedef ObsSpace<OBS>               ObsSpace_;
+  typedef std::shared_ptr<ObsSpace_>  OSPtr_;
 
  public:
   static const std::string classname() {return "oops::ObsSpaces";}
@@ -114,8 +115,11 @@ class ObsSpaces : public util::Printable,
 
   /// Access
   std::size_t size() const {return spaces_.size();}
-  ObsSpace_ & operator[](const std::size_t ii) {return *spaces_.at(ii);}
-  const ObsSpace_ & operator[](const std::size_t ii) const {return *spaces_.at(ii);}
+  typename std::vector<OSPtr_>::iterator begin() {return spaces_.begin();}
+  typename std::vector<OSPtr_>::iterator end() {return spaces_.end();}
+  typename std::vector<OSPtr_>::const_iterator begin() const {return spaces_.begin();}
+  typename std::vector<OSPtr_>::const_iterator end() const {return spaces_.end();}
+
   bool has(const std::string &) const;
 
   /// Assimilation window
@@ -125,7 +129,7 @@ class ObsSpaces : public util::Printable,
  private:
   void print(std::ostream &) const;
 
-  std::vector<std::shared_ptr<ObsSpace_> > spaces_;
+  std::vector<OSPtr_> spaces_;
   util::TimeWindow timeWindow_;
 };
 
@@ -133,8 +137,7 @@ class ObsSpaces : public util::Printable,
 
 template <typename OBS>
 ObsSpaces<OBS>::ObsSpaces(const eckit::Configuration & conf, const eckit::mpi::Comm & comm,
-                          const util::TimeWindow & timeWindow,
-                          const eckit::mpi::Comm & time)
+                          const util::TimeWindow & timeWindow, const eckit::mpi::Comm & time)
   : spaces_(0), timeWindow_(timeWindow)
 {
   Log::trace() << "ObsSpaces<MODEL, OBS>::ObsSpaces start" << std::endl;
@@ -156,14 +159,13 @@ ObsSpaces<OBS>::ObsSpaces(const eckit::Configuration & conf, const eckit::mpi::C
                            "ObsSpaces takes the whole 'observations' section, not the "
                            "'observers' list on its own.", Here());
   }
-  const std::vector<eckit::LocalConfiguration> subconfigs =
-      conf.getSubConfigurations("observers");
+  const std::vector<eckit::LocalConfiguration> subconfigs = conf.getSubConfigurations("observers");
 
   spaces_.reserve(subconfigs.size());
-  for (size_t jj = 0; jj < subconfigs.size(); ++jj) {
-    eckit::LocalConfiguration obsconf(subconfigs[jj].getSubConfiguration("obs space"));
+  for (const auto & subconf : subconfigs) {
+    eckit::LocalConfiguration obsconf(subconf.getSubConfiguration("obs space"));
     detail::applyObsSpaceDefaults(conf, obsconf);
-    auto tmp = std::make_shared<ObsSpace_>(obsconf, comm, timeWindow, time);
+    auto tmp = std::make_shared<ObsSpace_>(obsconf, comm, timeWindow, subconf, time);
     spaces_.push_back(std::move(tmp));
   }
   if (spaces_.empty()) {
@@ -182,8 +184,8 @@ ObsSpaces<OBS>::~ObsSpaces() {}
 
 template <typename OBS>
 void ObsSpaces<OBS>::save() const {
-  for (std::size_t jj = 0; jj < spaces_.size(); ++jj) {
-    spaces_[jj]->save();
+  for (const OSPtr_ & obspace : spaces_) {
+    obspace->save();
   }
 }
 
@@ -191,8 +193,8 @@ void ObsSpaces<OBS>::save() const {
 
 template <typename OBS>
 void ObsSpaces<OBS>::print(std::ostream & os) const {
-  for (std::size_t jj = 0; jj < spaces_.size(); ++jj) {
-    os << *spaces_[jj];
+  for (const OSPtr_ & obspace : spaces_) {
+    os << *obspace;
   }
 }
 
@@ -201,8 +203,8 @@ void ObsSpaces<OBS>::print(std::ostream & os) const {
 template <typename OBS>
 bool ObsSpaces<OBS>::has(const std::string & name) const {
   bool hasname = spaces_[0]->has(name);
-  for (std::size_t jj = 1; jj < spaces_.size(); ++jj) {
-    ASSERT(spaces_[jj]->has(name) == hasname);
+  for (const OSPtr_ & obspace : spaces_) {
+    ASSERT(obspace->has(name) == hasname);
   }
   return hasname;
 }
@@ -213,11 +215,10 @@ template<typename OBS>
 void ObsSpaces<OBS>::updateObsSpaces(const eckit::Configuration & cdaConfig) {
   Log::trace() << "ObsSpaces::appendObs start" << std::endl;
   if (cdaConfig.has("time window")) {
-      util::TimeWindow newWindow(cdaConfig.getSubConfiguration("time window"));
-      timeWindow_ = newWindow;
+    timeWindow_ = util::TimeWindow(cdaConfig.getSubConfiguration("time window"));
   }
-  for (std::size_t jj = 0; jj < spaces_.size(); ++jj) {
-    spaces_[jj]->updateObsSpace(cdaConfig);
+  for (OSPtr_ & obspace : spaces_) {
+    obspace->updateObsSpace(cdaConfig);
   }
   Log::trace() << "ObsSpaces::appendObs done" << std::endl;
 }

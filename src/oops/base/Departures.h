@@ -42,6 +42,7 @@ namespace oops {
 // -----------------------------------------------------------------------------
 template <typename OBS>
 class Departures : public GeneralizedDepartures {
+  typedef ObsSpace<OBS>            ObsSpace_;
   typedef ObsSpaces<OBS>           ObsSpaces_;
   typedef ObsVector<OBS>           ObsVector_;
   template <typename DATA> using ObsDataVec_ = std::vector<ObsDataVector<OBS, DATA>>;
@@ -100,12 +101,12 @@ class Departures : public GeneralizedDepartures {
 // =============================================================================
 
 template<typename OBS>
-Departures<OBS>::Departures(const ObsSpaces_ & obsdb,
-                            const std::string & name): dep_()
+Departures<OBS>::Departures(const ObsSpaces_ & obsdb, const std::string & name)
+  : dep_()
 {
   dep_.reserve(obsdb.size());
-  for (size_t jj = 0; jj < obsdb.size(); ++jj) {
-    dep_.emplace_back(obsdb[jj], name);
+  for (const std::shared_ptr<ObsSpace_> & obspace : obsdb) {
+    dep_.emplace_back(*obspace, name);
   }
   Log::trace() << "Departures created" << std::endl;
 }

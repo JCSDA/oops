@@ -19,6 +19,7 @@
 #include "oops/base/Geometry.h"
 #include "oops/base/GetValues.h"
 #include "oops/base/Locations.h"
+#include "oops/base/ObsSpace.h"
 #include "oops/base/ObsVector.h"
 #include "oops/interface/GeoVaLs.h"
 #include "oops/interface/LinearObsOperator.h"
@@ -26,7 +27,6 @@
 #include "oops/interface/ObsAuxIncrement.h"
 #include "oops/interface/ObsDataVector.h"
 #include "oops/interface/ObsOperator.h"
-#include "oops/interface/ObsSpace.h"
 #include "oops/util/DateTime.h"
 #include "oops/util/TimeWindow.h"
 
@@ -85,7 +85,7 @@ template <typename MODEL, typename OBS>
 ObserverTLAD<MODEL, OBS>::ObserverTLAD(const ObsSpace_ & obsdb, const eckit::Configuration & conf)
   : obspace_(obsdb), hopVars_(), hopVarSizes_(),
   tladVars_(), tladVarSizes_(),
-  hop_(obspace_, eckit::LocalConfiguration(conf, "obs operator")),
+  hop_(obspace_, obspace_.operator_config()),
   hoptlad_(), timeWindow_(obsdb.timeWindow()),
   ybias_(nullptr), init_(false),
   gvConf_(conf.getSubConfiguration("get values"))
@@ -95,8 +95,7 @@ ObserverTLAD<MODEL, OBS>::ObserverTLAD(const ObsSpace_ & obsdb, const eckit::Con
     hoptlad_ = std::make_unique<ObsOpTLAD_>(obspace_,
                                             eckit::LocalConfiguration(conf, "linear obs operator"));
   } else {
-    hoptlad_ = std::make_unique<ObsOpTLAD_>(obspace_,
-                                            eckit::LocalConfiguration(conf, "obs operator"));
+    hoptlad_ = std::make_unique<ObsOpTLAD_>(obspace_, obspace_.operator_config());
   }
 }
 // -----------------------------------------------------------------------------

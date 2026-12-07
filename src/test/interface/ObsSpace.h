@@ -12,6 +12,7 @@
 #ifndef TEST_INTERFACE_OBSSPACE_H_
 #define TEST_INTERFACE_OBSSPACE_H_
 
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -21,8 +22,8 @@
 
 #include "eckit/config/LocalConfiguration.h"
 #include "eckit/testing/Test.h"
+#include "oops/base/ObsSpace.h"
 #include "oops/base/ObsVector.h"
-#include "oops/interface/ObsSpace.h"
 #include "oops/runs/Test.h"
 #include "oops/util/DateTime.h"
 #include "oops/util/Duration.h"
@@ -35,11 +36,12 @@ namespace test {
 /// \brief tests constructor, window accessor methods and prints
 template <typename OBS> void testConstructor() {
   typedef ObsTestsFixture<OBS> Test_;
+  typedef oops::ObsSpace<OBS>  ObsSpace_;
 
-  for (std::size_t jj = 0; jj < Test_::obspace().size(); ++jj) {
-    oops::Log::info() << "Testing ObsSpace: " << Test_::obspace()[jj] << std::endl;
-    EXPECT(Test_::obspace()[jj].windowStart() == Test_::timeWindow().start());
-    EXPECT(Test_::obspace()[jj].windowEnd() == Test_::timeWindow().end());
+  for (const std::shared_ptr<ObsSpace_> & obspace : Test_::obspace()) {
+    oops::Log::info() << "Testing ObsSpace: " << *obspace << std::endl;
+    EXPECT(obspace->windowStart() == Test_::timeWindow().start());
+    EXPECT(obspace->windowEnd() == Test_::timeWindow().end());
   }
 }
 
@@ -60,19 +62,21 @@ template <typename OBS> void testSubwindows() {
   oops::Log::info() << subWin1 << std::endl;
   oops::Log::info() << subWin2 << std::endl;
 
-  for (std::size_t jj = 0; jj < Test_::obspace().size(); ++jj) {
+  std::size_t jj = 0;
+  for (const std::shared_ptr<ObsSpace_> & obspace : Test_::obspace()) {
     eckit::LocalConfiguration obsconfig(Test_::config(jj), "obs space");
-    ObsSpace_ obspace1(obsconfig, oops::mpi::world(), subWin1);
-    ObsSpace_ obspace2(obsconfig, oops::mpi::world(), subWin2);
+    ObsSpace_ obspace1(obsconfig, oops::mpi::world(), subWin1, Test_::config(jj));
+    ObsSpace_ obspace2(obsconfig, oops::mpi::world(), subWin2, Test_::config(jj));
 
     /// Create ObsVectors for each of the ObsSpaces, to compare nobs
-    ObsVector_ ovec(Test_::obspace()[jj]);
+    ObsVector_ ovec(*obspace);
     ObsVector_ ovec1(obspace1);
     ObsVector_ ovec2(obspace2);
-    oops::Log::info() << Test_::obspace()[jj].obsname() << " nobs(all): " << ovec.nobs()
+    oops::Log::info() << obspace->obsname() << " nobs(all): " << ovec.nobs()
                       << " nobs(1st subwindow): " << ovec1.nobs()
                       << " nobs(2nd subwindow): " << ovec2.nobs() << std::endl;
     EXPECT_EQUAL(ovec1.nobs() + ovec2.nobs(), ovec.nobs());
+    ++jj;
   }
 }
 

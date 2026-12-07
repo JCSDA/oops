@@ -26,7 +26,7 @@ class ObsLocalization : public util::Printable,
   typedef typename MODEL::ObsLocalization     ObsLocalization_;
   typedef GeometryIterator<MODEL>    Iterator_;
   typedef ObsVector<OBS>             ObsVector_;
-  typedef ObsSpace<OBS>              ObsSpace_;
+  typedef interface::ObsSpace<OBS>   ObsSpace_;
 
  public:
   ObsLocalization(const eckit::Configuration &, const ObsSpace_ &);

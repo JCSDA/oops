@@ -53,9 +53,8 @@ template <typename MODEL, typename OBS> void testObsLocalizations() {
   Geometry_ geometry(geometryConfig, oops::mpi::world());
 
   // configure obs spaces and obs localizations
-  const eckit::LocalConfiguration obsConfig(TestEnvironment::config(), "observations");
   const ObsSpaces_ & obspaces = Test_::obspace();
-  ObsLocalizations_ obslocs(obsConfig, obspaces);
+  ObsLocalizations_ obslocs(obspaces);
   oops::Log::info() << "Testing obs-space localizations: " << obslocs << std::endl;
 
   // get reference values

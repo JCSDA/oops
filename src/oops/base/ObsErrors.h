@@ -33,14 +33,14 @@ class ObsErrors : public util::Printable,
                   private boost::noncopyable {
   typedef Departures<OBS>                Departures_;
   typedef ObsError<OBS>                  ObsError_;
+  typedef ObsSpace<OBS>                  ObsSpace_;
   typedef ObsSpaces<OBS>                 ObsSpaces_;
   typedef ObsVector<OBS>                 ObsVector_;
 
  public:
   static const std::string classname() {return "oops::ObsErrors";}
 
-  ObsErrors(const std::vector<eckit::LocalConfiguration> &, const ObsSpaces_ &);
-  ObsErrors(const eckit::Configuration &, const ObsSpaces_ &);
+  explicit ObsErrors(const ObsSpaces_ &);
 
 /// Accessor and size
   size_t size() const {return err_.size();}
@@ -80,33 +80,10 @@ class ObsErrors : public util::Printable,
 // -----------------------------------------------------------------------------
 
 template <typename OBS>
-ObsErrors<OBS>::ObsErrors(const std::vector<eckit::LocalConfiguration> & obsConfs,
-                          const ObsSpaces_ & os) : err_(), os_(os) {
-  ASSERT(obsConfs.empty() || obsConfs.size() == os.size());
-  const eckit::LocalConfiguration defaultObsConf;
-
+ObsErrors<OBS>::ObsErrors(const ObsSpaces_ & os) : err_(), os_(os) {
   err_.reserve(os.size());
-  for (size_t jj = 0; jj < os.size(); ++jj) {
-    const eckit::LocalConfiguration & obsConf = obsConfs.empty() ? defaultObsConf : obsConfs[jj];
-    err_.emplace_back(obsConf, os_[jj]);
-  }
-}
-
-// -----------------------------------------------------------------------------
-
-template <typename OBS>
-ObsErrors<OBS>::ObsErrors(const eckit::Configuration & config, const ObsSpaces_ & os)
-  : err_(), os_(os)
-{
-  std::vector<eckit::LocalConfiguration> subconfigs = config.getSubConfigurations();
-  ASSERT(subconfigs.size() == os.size());
-  err_.reserve(os.size());
-  for (size_t jj = 0; jj < os.size(); ++jj) {
-    eckit::LocalConfiguration obsConf;
-    if (subconfigs[jj].has("obs error")) {
-      obsConf = subconfigs[jj].getSubConfiguration("obs error");
-    }
-    err_.emplace_back(obsConf, os_[jj]);
+  for (const std::shared_ptr<ObsSpace_> & obspace : os) {
+    err_.emplace_back(obspace->obserror_config(), *obspace);
   }
 }
 
@@ -179,9 +156,11 @@ void ObsErrors<OBS>::save(const std::string & name) const {
 
 template <typename OBS>
 void ObsErrors<OBS>::read(const std::string & name) {
-  for (size_t jj = 0; jj < err_.size(); ++jj) {
-    const ObsVector_ obserr(os_[jj], name);
+  size_t jj = 0;
+  for (const std::shared_ptr<ObsSpace_> & obspace : os_) {
+    const ObsVector_ obserr(*obspace, name);
     err_[jj].update(obserr);
+    ++jj;
   }
 }
 

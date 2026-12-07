@@ -1,6 +1,6 @@
 /*
  * (C) Copyright 2009-2016 ECMWF.
- * (C) Copyright 2017-2019 UCAR.
+ * (C) Copyright 2017-2026 UCAR.
  *
  * This software is licensed under the terms of the Apache Licence Version 2.0
  * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
@@ -9,8 +9,7 @@
  * does it submit to any jurisdiction.
  */
 
-#ifndef OOPS_INTERFACE_OBSSPACE_H_
-#define OOPS_INTERFACE_OBSSPACE_H_
+#pragma once
 
 #include <memory>
 #include <ostream>
@@ -34,6 +33,8 @@ namespace oops {
 
 class ObsVariables;
 
+namespace interface {
+
 // -----------------------------------------------------------------------------
 
 template <typename OBS>
@@ -46,9 +47,8 @@ class ObsSpace : public util::Printable,
   static const std::string classname() {return "oops::ObsSpace";}
 
   ObsSpace(const eckit::Configuration &, const eckit::mpi::Comm &,
-           const util::TimeWindow &,
-           const eckit::mpi::Comm & time = oops::mpi::myself());
-  ~ObsSpace();
+           const util::TimeWindow &, const eckit::mpi::Comm &);
+  virtual ~ObsSpace();
 
   ObsSpace(const ObsSpace &) = delete;
 
@@ -56,7 +56,7 @@ class ObsSpace : public util::Printable,
   ObsSpace_ & obsspace() const {return *obsdb_;}  // const problem? YT
 
 /// Assimilation window
-  const util::TimeWindow timeWindow() const {return obsdb_->timeWindow();}
+  const util::TimeWindow & timeWindow() const {return obsdb_->timeWindow();}
   const util::DateTime windowStart() const {return obsdb_->timeWindow().start();}
   const util::DateTime windowEnd() const {return obsdb_->timeWindow().end();}
 
@@ -66,7 +66,7 @@ class ObsSpace : public util::Printable,
 // Other
   const std::string & obsname() const {return obsdb_->obsname();}
   bool has(const std::string & name) const {return obsdb_->has(name);}
-  void redistribute(const eckit::Configuration & config) {obsdb_->redistribute(config);}
+  void redistribute(const eckit::Configuration &);
 
   /// Iterator to the first observation
   ObsIterator_ begin() const;
@@ -184,6 +184,16 @@ GeometryIterator<OBS> ObsSpace<OBS>::end() const {
 
 // -----------------------------------------------------------------------------
 
-}  // namespace oops
+template <typename OBS>
+void ObsSpace<OBS>::redistribute(const eckit::Configuration & config) {
+  Log::trace() << "ObsSpace<OBS>::redistribute starting" << std::endl;
+  util::Timer timer(classname(), "redistribute");
+  obsdb_->redistribute(config);
+  Log::trace() << "ObsSpace<OBS>::redistribute done" << std::endl;
+}
 
-#endif  // OOPS_INTERFACE_OBSSPACE_H_
+// -----------------------------------------------------------------------------
+
+}  // namespace interface
+
+}  // namespace oops

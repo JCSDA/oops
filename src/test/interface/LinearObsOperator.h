@@ -56,16 +56,19 @@ eckit::LocalConfiguration linearObsOperatorConf(const eckit::Configuration & oco
 template <typename OBS> void testConstructor() {
   typedef oops::LinearObsOperator<OBS>  LinearObsOperator_;
   typedef ObsTestsFixture<OBS>          Test_;
+  typedef oops::ObsSpace<OBS>           ObsSpace_;
 
   const std::vector<eckit::LocalConfiguration> obsConfs =
       TestEnvironment::config().getSubConfigurations("observations");
 
-  for (std::size_t jj = 0; jj < Test_::obspace().size(); ++jj) {
-    const eckit::LocalConfiguration linobsopconf = linearObsOperatorConf(obsConfs[jj]);
+  size_t jj = 0;
+  for (const std::shared_ptr<ObsSpace_> & obspace : Test_::obspace()) {
+    const eckit::Configuration & obsConf = obsConfs[jj++];
+    const eckit::LocalConfiguration linobsopconf = linearObsOperatorConf(obsConf);
 
-    if (!obsConfs[jj].has("expect constructor to throw exception with message")) {
+    if (!obsConf.has("expect constructor to throw exception with message")) {
       std::unique_ptr<LinearObsOperator_> linobsop(
-        new LinearObsOperator_(Test_::obspace()[jj], linobsopconf));
+        new LinearObsOperator_(*obspace, linobsopconf));
       EXPECT(linobsop.get());
       oops::Log::info() << "Testing LinearObsOperator: " << *linobsop << std::endl;
       linobsop.reset();
@@ -73,9 +76,8 @@ template <typename OBS> void testConstructor() {
     } else {
       // The constructor is expected to throw an exception containing the specified string.
       const std::string expectedMessage =
-          obsConfs[jj].getString("expect constructor to throw exception with message");
-      EXPECT_THROWS_MSG(LinearObsOperator_(Test_::obspace()[jj], linobsopconf),
-                        expectedMessage.c_str());
+          obsConf.getString("expect constructor to throw exception with message");
+      EXPECT_THROWS_MSG(LinearObsOperator_(*obspace, linobsopconf), expectedMessage.c_str());
     }
   }
 }
@@ -90,6 +92,7 @@ template <typename OBS> void testLinearity() {
   typedef oops::ObsAuxCovariance<OBS>  ObsAuxCov_;
   typedef oops::ObsOperator<OBS>       ObsOperator_;
   typedef oops::LinearObsOperator<OBS> LinearObsOperator_;
+  typedef oops::ObsSpace<OBS>          ObsSpace_;
   typedef oops::ObsVector<OBS>         ObsVector_;
 
   const double zero = 0.0;
@@ -99,8 +102,9 @@ template <typename OBS> void testLinearity() {
   const std::vector<eckit::LocalConfiguration> obsConfs =
       TestEnvironment::config().getSubConfigurations("observations");
 
-  for (std::size_t jj = 0; jj < Test_::obspace().size(); ++jj) {
-    const eckit::Configuration & obsconf = obsConfs[jj];
+  size_t jj = 0;
+  for (const std::shared_ptr<ObsSpace_> & obspace : Test_::obspace()) {
+    const eckit::Configuration & obsconf = obsConfs[jj++];
     if (obsconf.has("expect constructor to throw exception with message") ||
         obsconf.has("expect setTrajectory to throw exception with message") ||
         obsconf.has("expect simulateObs to throw exception with message") ||
@@ -110,16 +114,13 @@ template <typename OBS> void testLinearity() {
     const eckit::LocalConfiguration oopconf(obsconf, "obs operator");
     // initialize observation operator (set variables requested from the model,
     // variables simulated by the observation operator, other init)
-    ObsOperator_ hop(Test_::obspace()[jj], oopconf);
+    ObsOperator_ hop(*obspace, oopconf);
     // initialize TL/AD observation operator (set model variables for Jacobian),
     // other init)
-    LinearObsOperator_ hoptl(Test_::obspace()[jj], linearObsOperatorConf(obsconf));
+    LinearObsOperator_ hoptl(*obspace, linearObsOperatorConf(obsconf));
 
     // initialize qc flags ObsDataVector
-    oops::ObsDataVector<OBS, int> qc_flags(
-      Test_::obspace()[jj],
-      Test_::obspace()[jj].obsvariables(),
-      std::string());
+    oops::ObsDataVector<OBS, int> qc_flags(*obspace, obspace->obsvariables(), std::string());
 
     // Check if linear obs operator test config contains QCFlagsGroupName option
     // Read the group_name and from obs space read the values
@@ -130,30 +131,30 @@ template <typename OBS> void testLinearity() {
 
     // initialize obs bias
     const eckit::LocalConfiguration bconf = obsconf.getSubConfiguration("obs bias");
-    const ObsAuxCtrl_ ybias(Test_::obspace()[jj], bconf);
-    ObsAuxIncr_ ybinc(Test_::obspace()[jj], bconf);
+    const ObsAuxCtrl_ ybias(*obspace, bconf);
+    ObsAuxIncr_ ybinc(*obspace, bconf);
 
     // initialize geovals
     oops::Variables hopvars = hop.requiredVars();
     oops::Variables reducedHopvars = ybias.requiredVars();
     hopvars += reducedHopvars;
     // read geovals from the file (in the sampled format)
-    GeoVaLs_ gval(eckit::LocalConfiguration(obsconf, "geovals"), Test_::obspace()[jj], hopvars);
+    GeoVaLs_ gval(eckit::LocalConfiguration(obsconf, "geovals"), *obspace, hopvars);
     // convert geovals to the reduced format
     hop.computeReducedVars(reducedHopvars, gval);
 
      // initialize Obs. Bias Covariance
-    const ObsAuxCov_ Bobsbias(Test_::obspace()[jj], bconf);
+    const ObsAuxCov_ Bobsbias(*obspace, bconf);
 
     // set trajectory for TL/AD to be the geovals from the file
     hoptl.setTrajectory(gval, ybias, qc_flags);
 
     // create obsvector
-    ObsVector_ dy1(Test_::obspace()[jj]);
+    ObsVector_ dy1(*obspace);
 
     // create geovals
     const oops::Variables hoptlvars = hoptl.requiredVars();
-    GeoVaLs_ dx(eckit::LocalConfiguration(obsconf, "geovals"), Test_::obspace()[jj], hoptlvars);
+    GeoVaLs_ dx(eckit::LocalConfiguration(obsconf, "geovals"), *obspace, hoptlvars);
 
     // test rms(H * (dx, ybinc)) = 0, when dx = 0
     dx.zero();
@@ -171,7 +172,7 @@ template <typename OBS> void testLinearity() {
     dy1 *= coef;
     dx  *= coef;
     ybinc *= coef;
-    ObsVector_ dy2(Test_::obspace()[jj]);
+    ObsVector_ dy2(*obspace);
     hoptl.simulateObsTL(dx, dy2, ybinc);
 
     dy2 -= dy1;
@@ -189,14 +190,16 @@ template <typename OBS> void testAdjoint() {
   typedef oops::ObsAuxControl<OBS>     ObsAuxCtrl_;
   typedef oops::ObsAuxIncrement<OBS>   ObsAuxIncr_;
   typedef oops::ObsAuxCovariance<OBS>  ObsAuxCov_;
+  typedef oops::ObsSpace<OBS>          ObsSpace_;
   typedef oops::ObsVector<OBS>         ObsVector_;
   const double zero = 0.0;
 
   const std::vector<eckit::LocalConfiguration> obsConfs =
       TestEnvironment::config().getSubConfigurations("observations");
 
-  for (std::size_t jj = 0; jj < Test_::obspace().size(); ++jj) {
-    const eckit::Configuration & obsconf = obsConfs[jj];
+  size_t jj = 0;
+  for (const std::shared_ptr<ObsSpace_> & obspace : Test_::obspace()) {
+    const eckit::Configuration & obsconf = obsConfs[jj++];
     if (obsconf.has("expect constructor to throw exception with message") ||
         obsconf.has("expect setTrajectory to throw exception with message") ||
         obsconf.has("expect simulateObs to throw exception with message") ||
@@ -207,14 +210,13 @@ template <typename OBS> void testAdjoint() {
     const eckit::LocalConfiguration oopconf(obsconf, "obs operator");
     // initialize observation operator (set variables requested from the model,
     // variables simulated by the observation operator, other init)
-    ObsOperator_ hop(Test_::obspace()[jj], oopconf);
+    ObsOperator_ hop(*obspace, oopconf);
     // initialize TL/AD observation operator (set model variables for Jacobian),
     // other init)
-    LinearObsOperator_ hoptl(Test_::obspace()[jj], linearObsOperatorConf(obsconf));
+    LinearObsOperator_ hoptl(*obspace, linearObsOperatorConf(obsconf));
 
     // initialize qc flags ObsDataVector
-    oops::ObsDataVector<OBS, int> qc_flags(Test_::obspace()[jj],
-                                           Test_::obspace()[jj].obsvariables(), std::string());
+    oops::ObsDataVector<OBS, int> qc_flags(*obspace, obspace->obsvariables(), std::string());
 
     // Check if linear obs operator test config contains QCFlagsGroupName option
     // Read the group_name and from obs space read the values
@@ -225,30 +227,30 @@ template <typename OBS> void testAdjoint() {
     const double tol = lotConf.getDouble("tolerance AD");
     // initialize bias correction
     const eckit::LocalConfiguration bconf = obsconf.getSubConfiguration("obs bias");
-    const ObsAuxCtrl_ ybias(Test_::obspace()[jj], bconf);
-    ObsAuxIncr_ ybinc1(Test_::obspace()[jj], bconf);
-    ObsAuxIncr_ ybinc2(Test_::obspace()[jj], bconf);
+    const ObsAuxCtrl_ ybias(*obspace, bconf);
+    ObsAuxIncr_ ybinc1(*obspace, bconf);
+    ObsAuxIncr_ ybinc2(*obspace, bconf);
 
     // initialize Obs. Bias Covariance
-    const ObsAuxCov_ Bobsbias(Test_::obspace()[jj], bconf);
+    const ObsAuxCov_ Bobsbias(*obspace, bconf);
 
     // initialize geovals
     oops::Variables hopvars = hop.requiredVars();
     oops::Variables reducedHopvars = ybias.requiredVars();
     hopvars += reducedHopvars;  // the reduced format is derived from the sampled format
     // read geovals from the file (in the sampled format)
-    GeoVaLs_ gval(eckit::LocalConfiguration(obsconf, "geovals"), Test_::obspace()[jj], hopvars);
+    GeoVaLs_ gval(eckit::LocalConfiguration(obsconf, "geovals"), *obspace, hopvars);
     // convert geovals to the reduced format
     hop.computeReducedVars(reducedHopvars, gval);
 
     // set TL/AD trajectory to the geovals from the file
     hoptl.setTrajectory(gval, ybias, qc_flags);
 
-    ObsVector_ dy1(Test_::obspace()[jj]);
-    ObsVector_ dy2(Test_::obspace()[jj]);
+    ObsVector_ dy1(*obspace);
+    ObsVector_ dy2(*obspace);
     const oops::Variables hoptlvars = hoptl.requiredVars();
-    GeoVaLs_ dx1(eckit::LocalConfiguration(obsconf, "geovals"), Test_::obspace()[jj], hoptlvars);
-    GeoVaLs_ dx2(eckit::LocalConfiguration(obsconf, "geovals"), Test_::obspace()[jj], hoptlvars);
+    GeoVaLs_ dx1(eckit::LocalConfiguration(obsconf, "geovals"), *obspace, hoptlvars);
+    GeoVaLs_ dx2(eckit::LocalConfiguration(obsconf, "geovals"), *obspace, hoptlvars);
 
     // calculate dy1 = H (dx1, ybinc1) (with random dx1, and random ybinc1)
     dx1.random();
@@ -289,13 +291,15 @@ template <typename OBS> void testTangentLinear() {
   typedef oops::ObsAuxCovariance<OBS>  ObsAuxCov_;
   typedef oops::ObsOperator<OBS>       ObsOperator_;
   typedef oops::LinearObsOperator<OBS> LinearObsOperator_;
+  typedef oops::ObsSpace<OBS>          ObsSpace_;
   typedef oops::ObsVector<OBS>         ObsVector_;
 
   const std::vector<eckit::LocalConfiguration> obsConfs =
       TestEnvironment::config().getSubConfigurations("observations");
 
-  for (std::size_t jj = 0; jj < Test_::obspace().size(); ++jj) {
-    const eckit::Configuration & obsconf = obsConfs[jj];
+  size_t jj = 0;
+  for (const std::shared_ptr<ObsSpace_> & obspace : Test_::obspace()) {
+    const eckit::Configuration & obsconf = obsConfs[jj++];
     if (obsconf.has("expect constructor to throw exception with message") ||
         obsconf.has("expect setTrajectory to throw exception with message") ||
         obsconf.has("expect simulateObs to throw exception with message") ||
@@ -305,10 +309,10 @@ template <typename OBS> void testTangentLinear() {
     const eckit::LocalConfiguration oopconf(obsconf, "obs operator");
     // initialize observation operator (set variables requested from the model,
     // variables simulated by the observation operator, other init)
-    ObsOperator_ hop(Test_::obspace()[jj], oopconf);
+    ObsOperator_ hop(*obspace, oopconf);
     // initialize TL/AD observation operator (set model variables for Jacobian),
     // other init)
-    LinearObsOperator_ hoptl(Test_::obspace()[jj], linearObsOperatorConf(obsconf));
+    LinearObsOperator_ hoptl(*obspace, linearObsOperatorConf(obsconf));
 
     const eckit::LocalConfiguration lotConf(obsconf, "linear obs operator test");
     const double tol = lotConf.getDouble("tolerance TL");
@@ -317,11 +321,11 @@ template <typename OBS> void testTangentLinear() {
 
     // initialize obs bias from file
     const eckit::LocalConfiguration bconf = obsconf.getSubConfiguration("obs bias");
-    ObsAuxCtrl_ ybias0(Test_::obspace()[jj], bconf);
-    ObsAuxCtrl_ ybias(Test_::obspace()[jj], bconf);
+    ObsAuxCtrl_ ybias0(*obspace, bconf);
+    ObsAuxCtrl_ ybias(*obspace, bconf);
 
     // initialize Obs. Bias Covariance
-    const ObsAuxCov_ Bobsbias(Test_::obspace()[jj], bconf);
+    const ObsAuxCov_ Bobsbias(*obspace, bconf);
 
     // initialize geovals
     oops::Variables hopvars = hop.requiredVars();
@@ -329,21 +333,20 @@ template <typename OBS> void testTangentLinear() {
     hopvars += reducedHopvars;  // the reduced format is derived from the sampled format
     // read geovals from the file
     const eckit::LocalConfiguration geovalsConf(obsconf, "geovals");
-    GeoVaLs_ x0(geovalsConf, Test_::obspace()[jj], hopvars);
-    GeoVaLs_ x(geovalsConf, Test_::obspace()[jj], hopvars);
+    GeoVaLs_ x0(geovalsConf, *obspace, hopvars);
+    GeoVaLs_ x(geovalsConf, *obspace, hopvars);
     // convert geovals to the reduced format
     hop.computeReducedVars(reducedHopvars, x0);
     hop.computeReducedVars(reducedHopvars, x);
 
     // create obsvectors
-    ObsVector_ y1(Test_::obspace()[jj]);
-    ObsVector_ y2(Test_::obspace()[jj]);
-    ObsVector_ y3(Test_::obspace()[jj]);
-    ObsVector_ bias(Test_::obspace()[jj]);
+    ObsVector_ y1(*obspace);
+    ObsVector_ y2(*obspace);
+    ObsVector_ y3(*obspace);
+    ObsVector_ bias(*obspace);
 
     // initialize qc flags ObsDataVector
-    oops::ObsDataVector<OBS, int> qc_flags(Test_::obspace()[jj],
-                                           Test_::obspace()[jj].obsvariables(), std::string());
+    oops::ObsDataVector<OBS, int> qc_flags(*obspace, obspace->obsvariables(), std::string());
 
     // Check if linear obs operator test config contains QCFlagsGroupName option
     // Read the group_name and from obs space read the values
@@ -357,16 +360,16 @@ template <typename OBS> void testTangentLinear() {
     // create obsdatavector to hold diags
     oops::ObsVariables diagvars;
     diagvars += ybias0.requiredHdiagnostics();
-    ObsDiags_ ydiag(Test_::obspace()[jj], hop.locations(), diagvars);
+    ObsDiags_ ydiag(*obspace, hop.locations(), diagvars);
 
     // y1 = hop(x0, ybias0)
     hop.simulateObs(x0, y1, ybias0, qc_flags, bias, ydiag);
 
     // randomize dx and ybinc
     const oops::Variables hoptlvars = hoptl.requiredVars();
-    GeoVaLs_ dx(geovalsConf, Test_::obspace()[jj], hoptlvars);
+    GeoVaLs_ dx(geovalsConf, *obspace, hoptlvars);
     dx.random();
-    ObsAuxIncr_ ybinc(Test_::obspace()[jj], bconf);
+    ObsAuxIncr_ ybinc(*obspace, bconf);
     Bobsbias.randomize(ybinc);
 
     // scale dx by x0
@@ -408,36 +411,37 @@ template <typename OBS> void testException() {
   typedef oops::ObsAuxControl<OBS>     ObsAuxCtrl_;
   typedef oops::ObsAuxIncrement<OBS>   ObsAuxIncr_;
   typedef oops::ObsAuxCovariance<OBS>  ObsAuxCov_;
+  typedef oops::ObsSpace<OBS>          ObsSpace_;
   typedef oops::ObsVector<OBS>         ObsVector_;
 
   const std::vector<eckit::LocalConfiguration> obsConfs =
       TestEnvironment::config().getSubConfigurations("observations");
 
-  for (std::size_t jj = 0; jj < Test_::obspace().size(); ++jj) {
-    const eckit::Configuration & obsconf = obsConfs[jj];
+  size_t jj = 0;
+  for (const std::shared_ptr<ObsSpace_> & obspace : Test_::obspace()) {
+    const eckit::Configuration & obsconf = obsConfs[jj++];
     if (obsconf.has("expect constructor to throw exception with message"))
       continue;
 
     // Set up objects prior to throwing exceptions.
     const eckit::LocalConfiguration oopconf(obsconf, "obs operator");
-    ObsOperator_ hop(Test_::obspace()[jj], oopconf);
-    LinearObsOperator_ hoptl(Test_::obspace()[jj], linearObsOperatorConf(obsconf));
+    ObsOperator_ hop(*obspace, oopconf);
+    LinearObsOperator_ hoptl(*obspace, linearObsOperatorConf(obsconf));
     const eckit::LocalConfiguration bconf = obsconf.getSubConfiguration("obs bias");
-    const ObsAuxCtrl_ ybias(Test_::obspace()[jj], bconf);
-    ObsAuxIncr_ ybinc(Test_::obspace()[jj], bconf);
-    const ObsAuxCov_ Bobsbias(Test_::obspace()[jj], bconf);
+    const ObsAuxCtrl_ ybias(*obspace, bconf);
+    ObsAuxIncr_ ybinc(*obspace, bconf);
+    const ObsAuxCov_ Bobsbias(*obspace, bconf);
     oops::Variables hopvars = hop.requiredVars();
     oops::Variables reducedHopvars = ybias.requiredVars();
     hopvars += reducedHopvars;
-    GeoVaLs_ gval(eckit::LocalConfiguration(obsconf, "geovals"), Test_::obspace()[jj], hopvars);
+    GeoVaLs_ gval(eckit::LocalConfiguration(obsconf, "geovals"), *obspace, hopvars);
     hop.computeReducedVars(reducedHopvars, gval);
     oops::ObsVariables diagvars;
     diagvars += ybias.requiredHdiagnostics();
     const oops::Variables hoptlvars = hoptl.requiredVars();
 
     // initialize qc flags ObsDataVector
-    oops::ObsDataVector<OBS, int> qc_flags(Test_::obspace()[jj],
-                                           Test_::obspace()[jj].obsvariables(), std::string());
+    oops::ObsDataVector<OBS, int> qc_flags(*obspace, obspace->obsvariables(), std::string());
 
     // Check if linear obs operator test config contains QCFlagsGroupName option
     // Read the group_name and from obs space read the values
@@ -459,8 +463,8 @@ template <typename OBS> void testException() {
     }
     if (obsconf.has("expect simulateObsTL to throw exception with message")) {
       hoptl.setTrajectory(gval, ybias, qc_flags);
-      ObsVector_ dy1(Test_::obspace()[jj]);
-      GeoVaLs_ dx1(eckit::LocalConfiguration(obsconf, "geovals"), Test_::obspace()[jj], hoptlvars);
+      ObsVector_ dy1(*obspace);
+      GeoVaLs_ dx1(eckit::LocalConfiguration(obsconf, "geovals"), *obspace, hoptlvars);
       dx1.random();
       Bobsbias.randomize(ybinc);
       // The simulateObsTL method is expected to throw an exception
@@ -473,8 +477,8 @@ template <typename OBS> void testException() {
 
     if (obsconf.has("expect simulateObsAD to throw exception with message")) {
       hoptl.setTrajectory(gval, ybias, qc_flags);
-      ObsVector_ dy2(Test_::obspace()[jj]);
-      GeoVaLs_ dx2(eckit::LocalConfiguration(obsconf, "geovals"), Test_::obspace()[jj], hoptlvars);
+      ObsVector_ dy2(*obspace);
+      GeoVaLs_ dx2(eckit::LocalConfiguration(obsconf, "geovals"), *obspace, hoptlvars);
       Bobsbias.randomize(ybinc);
       dy2.random();
       dx2.zero();

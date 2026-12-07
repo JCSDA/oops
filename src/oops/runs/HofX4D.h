@@ -12,6 +12,7 @@
 #ifndef OOPS_RUNS_HOFX4D_H_
 #define OOPS_RUNS_HOFX4D_H_
 
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -56,6 +57,7 @@ template <typename MODEL, typename OBS> class HofX4D : public Application {
   typedef ObsDataVector<OBS, int>    ObsDataInt_;
   typedef ObsErrors<OBS>             ObsErrors_;
   typedef Observers<MODEL, OBS>      Observers_;
+  typedef ObsSpace<OBS>              ObsSpace_;
   typedef ObsSpaces<OBS>             ObsSpaces_;
   typedef State<MODEL>               State_;
 
@@ -96,15 +98,16 @@ template <typename MODEL, typename OBS> class HofX4D : public Application {
     }
 
 //  Setup observations
-    const eckit::LocalConfiguration oConfig(fullConfig, "observations");
-    const eckit::LocalConfiguration obsConfig(oConfig, "observers");
-    ObsSpaces_ obspaces(oConfig, this->getComm(), timeWindow);
-    ObsAux_ obsaux(obspaces, obsConfig);
-    ObsErrors_ Rmat(obsConfig, obspaces);
+    const eckit::LocalConfiguration obsConfig(fullConfig, "observations");
+    ObsSpaces_ obspaces(obsConfig, this->getComm(), timeWindow);
+    ObsAux_ obsaux(obspaces);
+    ObsErrors_ Rmat(obspaces);
+
+    PostProcessor<State_> post;
 
 //  Setup and initialize observer
-    PostProcessor<State_> post;
-    Observers_ hop(obspaces, oConfig);
+    const eckit::LocalConfiguration getValConf = obsConfig.getSubConfiguration("get values");
+    Observers_ hop(obspaces, getValConf);
     hop.initialize(geometry, obsaux, Rmat, post);
 
 //  Setup Model
@@ -133,8 +136,8 @@ template <typename MODEL, typename OBS> class HofX4D : public Application {
 //  Get observations from observer
     Observations_ hofx(obspaces);
     std::vector<ObsDataInt_> qcflags;
-    for (size_t jj = 0; jj < obspaces.size(); ++jj) {
-      ObsDataInt_ qc(obspaces[jj], obspaces[jj].obsvariables());
+    for (const std::shared_ptr<ObsSpace_> & obspace : obspaces) {
+      ObsDataInt_ qc(*obspace, obspace->obsvariables());
       qcflags.push_back(qc);
     }
     hop.finalize(hofx, qcflags);
@@ -142,7 +145,7 @@ template <typename MODEL, typename OBS> class HofX4D : public Application {
     Log::test() << "H(x): " << hofx << std::endl << "End H(x)" << std::endl;
 
 //  Perturb H(x) if needed
-    if (oConfig.getBool("obs perturbations", false)) {
+    if (obsConfig.getBool("obs perturbations", false)) {
       hofx.perturb(Rmat);
       Log::info() << "Perturbed H(x): " << hofx.info("Perturbed H(x): ") << std::endl;
       Log::test() << "Perturbed H(x): " << hofx << std::endl << "End Perturbed H(x)" << std::endl;

@@ -28,12 +28,11 @@ class ObsError : public util::Printable,
  public:
   // the obsSpace passed to this constructor is an oops wrapper around an obs-specific
   // obs space. Everything in oops/interface is a wrapper around a obs/model specific implementation
-  ObsError(const eckit::Configuration & conf, const ObsSpace<OBS> & os) : timeComm_(os.timeComm()) {
+  ObsError(const eckit::Configuration & conf, const interface::ObsSpace<OBS> & os)
+    : timeComm_(os.timeComm())
+  {
     Log::trace() << "ObsError<OBS>::ObsError starting" << std::endl;
-    // making an obs-specific ObsError class, need to get the
-    // obs-specific obs-space from the oops obsspace wrapper (os).
     error_ = std::make_unique<ObsError_> (conf, os.obsspace());
-
     Log::trace() << "ObsError<OBS>::ObsError done" << std::endl;
   }
 

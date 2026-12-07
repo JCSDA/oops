@@ -34,13 +34,14 @@ template<typename MODEL, typename OBS> class CostJbObsAux {
   typedef ObsAuxControls<OBS>           ObsAuxControls_;
   typedef ObsAuxCovariances<OBS>        ObsAuxCovariances_;
   typedef ObsAuxIncrements<OBS>         ObsAuxIncrements_;
+  typedef ObsSpace<OBS>                 ObsSpace_;
   typedef ObsSpaces<OBS>                ObsSpaces_;
   typedef State<MODEL>                  State_;
   typedef PostProcessor<State_>         PostProc_;
   typedef PostProcessorTLAD<MODEL>      PostProcTLAD_;
 
  public:
-  CostJbObsAux(const ObsSpaces_ & odb, const eckit::Configuration &);
+  explicit CostJbObsAux(const ObsSpaces_ & odb);
   ~CostJbObsAux() {}
 
   void setPostProcTraj(const CtrlVar_ &, const eckit::Configuration &,
@@ -55,7 +56,6 @@ template<typename MODEL, typename OBS> class CostJbObsAux {
   std::shared_ptr<ObsAuxControls_> background() const {return bg_;}
   const ObsAuxCovariances_ & covariance() const {return B_;}
   const ObsSpaces_ & obspaces() const {return B_.obspaces();}
-  const eckit::Configuration & config() const {return B_.config();}
 
  private:
   ObsAuxCovariances_ B_;
@@ -69,15 +69,14 @@ template<typename MODEL, typename OBS> class CostJbObsAux {
 // -----------------------------------------------------------------------------
 
 template<typename MODEL, typename OBS>
-CostJbObsAux<MODEL, OBS>::CostJbObsAux(const ObsSpaces_ & odb, const eckit::Configuration & conf)
-  : B_(odb, conf), bg_(new ObsAuxControls_(odb, conf)), coldStartSynced_(false)
+CostJbObsAux<MODEL, OBS>::CostJbObsAux(const ObsSpaces_ & odb)
+  : B_(odb), bg_(new ObsAuxControls_(odb)), coldStartSynced_(false)
 {
   // Record which obs spaces asked for a VarBC cold start, so that the background can be brought
   // into line with the cold-started first guess once it has been computed (see computeCostTraj).
-  const std::vector<eckit::LocalConfiguration> obsconf = conf.getSubConfigurations();
-  coldStart_.reserve(obsconf.size());
-  for (std::size_t jobs = 0; jobs < obsconf.size(); ++jobs) {
-    const eckit::LocalConfiguration biasconf = obsconf[jobs].getSubConfiguration("obs bias");
+  coldStart_.reserve(odb.size());
+  for (const std::shared_ptr<ObsSpace_> & obspace : odb) {
+    eckit::LocalConfiguration biasconf = obspace->obs_config().getSubConfiguration("obs bias");
     coldStart_.push_back(biasconf.getBool("cold start.enable", false));
   }
   Log::trace() << "CostJbObsAux contructed." << std::endl;

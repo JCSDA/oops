@@ -34,14 +34,15 @@ class ObsAuxIncrements : public util::Printable,
                          private util::ObjectCounter<ObsAuxIncrements<OBS> > {
   typedef ObsAuxIncrement<OBS>     ObsAuxIncrement_;
   typedef ObsAuxControls<OBS>      ObsAuxControls_;
+  typedef ObsSpace<OBS>            ObsSpace_;
   typedef ObsSpaces<OBS>           ObsSpaces_;
 
  public:
   static const std::string classname() {return "oops::ObsAuxIncrements";}
 
 /// Constructor, destructor
-  ObsAuxIncrements(const ObsSpaces_ &, const eckit::Configuration &);
-  ObsAuxIncrements(const ObsAuxIncrements &, const bool copy = true);
+  explicit ObsAuxIncrements(const ObsSpaces_ &);
+  explicit ObsAuxIncrements(const ObsAuxIncrements &, const bool copy = true);
   ~ObsAuxIncrements();
 
 /// Access
@@ -90,17 +91,13 @@ ObsAuxControls<OBS> & operator+=(ObsAuxControls<OBS> & xx, const ObsAuxIncrement
 // =============================================================================
 
 template<typename OBS>
-ObsAuxIncrements<OBS>::ObsAuxIncrements(const ObsSpaces_ & odb, const eckit::Configuration & conf)
-  : auxs_(0)
-{
+ObsAuxIncrements<OBS>::ObsAuxIncrements(const ObsSpaces_ & odb) : auxs_(0) {
   Log::trace() << "ObsAuxIncrements<OBS>::ObsAuxIncrements starting" << std::endl;
   size_t bytes = 0;
-  std::vector<eckit::LocalConfiguration> obsconf = conf.getSubConfigurations();
-  for (std::size_t jobs = 0; jobs < obsconf.size(); ++jobs) {
-    eckit::LocalConfiguration obsauxconf = obsconf[jobs].getSubConfiguration("obs bias");
-    auxs_.push_back(
-      std::unique_ptr<ObsAuxIncrement_>(new ObsAuxIncrement_(odb[jobs], obsauxconf)));
-    bytes += auxs_[jobs]->serialSize();
+  for (const std::shared_ptr<ObsSpace_> & obspace : odb) {
+    eckit::LocalConfiguration auxconf = obspace->obs_config().getSubConfiguration("obs bias");
+    auxs_.push_back(std::unique_ptr<ObsAuxIncrement_>(new ObsAuxIncrement_(*obspace, auxconf)));
+    bytes += auxs_.back()->serialSize();
   }
   this->setObjectSize(bytes*sizeof(double));
   Log::trace() << "ObsAuxIncrements<OBS>::ObsAuxIncrements done" << std::endl;

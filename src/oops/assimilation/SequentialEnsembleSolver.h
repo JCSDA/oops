@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <memory>
 #include <numeric>
 #include <string>
 #include <utility>
@@ -18,7 +19,6 @@
 #include "eckit/config/Configuration.h"
 #include "oops/base/Geometry.h"
 #include "oops/base/ObsErrors.h"
-#include "oops/base/Observers.h"
 #include "oops/base/ObsSpaces.h"
 #include "oops/base/StateSet.h"
 
@@ -170,12 +170,11 @@ void SequentialEnsembleSolver<MODEL, OBS>::measurementUpdate(const IncrementSet_
   std::vector<eckit::geometry::Point3> locations;
   locations.reserve(omb.size());
   std::vector<double>::iterator maskVecItr = maskVec.begin();
-  for (size_t obSpaceIdx = 0; obSpaceIdx < this->obspaces_.size(); obSpaceIdx++) {
-    const ObsSpace_ & obspace = this->obspaces_[obSpaceIdx];
+  for (const std::shared_ptr<ObsSpace_> & obspace : this->obspaces_) {
     // note, max(1,...) is used because some toy models return 0 variables (e.g. L95)
     const size_t nObspaceVars = std::max(static_cast<size_t>(1),
-                                         obspace.obsvariables().size());
-    for (ObservationIterator_ iter = obspace.begin(); iter != obspace.end(); ++iter) {
+                                         obspace->obsvariables().size());
+    for (ObservationIterator_ iter = obspace->begin(); iter != obspace->end(); ++iter) {
       if (*maskVecItr == 1.0) {
         for (size_t jj = 0; jj < nObspaceVars; jj++) {
           locations.push_back(*iter);

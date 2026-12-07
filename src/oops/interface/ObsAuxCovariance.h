@@ -49,7 +49,7 @@ class ObsAuxCovariance : public util::Printable,
   static const std::string classname() {return "oops::ObsAuxCovariance";}
 
   /// Constructor for specified ObsSpace \p os and \p params
-  ObsAuxCovariance(const ObsSpace<OBS> & os, const eckit::Configuration &);
+  ObsAuxCovariance(const interface::ObsSpace<OBS> & os, const eckit::Configuration &);
   /// Destructor (defined explicitly for timing and tracing)
   ~ObsAuxCovariance();
 
@@ -65,18 +65,20 @@ class ObsAuxCovariance : public util::Printable,
   ObsAuxPreconditioner_ preconditioner() const;
 
   /// Write this ObsAuxCovariance out to file
-  void write(const eckit::Configuration &) const;
+  void write() const;
 
  private:
   void print(std::ostream &) const;
   std::unique_ptr<ObsAuxCovariance_> cov_;
+  const eckit::LocalConfiguration conf_;
 };
 
 // =============================================================================
 
 template<typename OBS>
-ObsAuxCovariance<OBS>::ObsAuxCovariance(const ObsSpace<OBS> & os,
-                                        const eckit::Configuration & config) : cov_()
+ObsAuxCovariance<OBS>::ObsAuxCovariance(const interface::ObsSpace<OBS> & os,
+                                        const eckit::Configuration & config)
+  : cov_(), conf_(config)
 {
   Log::trace() << "ObsAuxCovariance<OBS>::ObsAuxCovariance starting" << std::endl;
   util::Timer timer(classname(), "ObsAuxCovariance");
@@ -139,10 +141,10 @@ void ObsAuxCovariance<OBS>::randomize(ObsAuxIncrement_ & dx) const {
 // -----------------------------------------------------------------------------
 
 template<typename OBS>
-void ObsAuxCovariance<OBS>::write(const eckit::Configuration & config) const {
+void ObsAuxCovariance<OBS>::write() const {
   Log::trace() << "ObsAuxCovariance<OBS>::write starting" << std::endl;
   util::Timer timer(classname(), "write");
-  cov_->write(config);
+  cov_->write(conf_);  // conf_ should be inside cov_
   Log::trace() << "ObsAuxCovariance<OBS>::write done" << std::endl;
 }
 // -----------------------------------------------------------------------------

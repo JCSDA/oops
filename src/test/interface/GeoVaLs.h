@@ -31,16 +31,19 @@ namespace test {
 template <typename OBS> void testConstructor() {
   typedef ObsTestsFixture<OBS>  Test_;
   typedef oops::GeoVaLs<OBS>    GeoVaLs_;
+  typedef oops::ObsSpace<OBS>   ObsSpace_;
 
-  for (std::size_t jj = 0; jj < Test_::obspace().size(); ++jj) {
+  size_t jj = 0;
+  for (const std::shared_ptr<ObsSpace_> & obspace : Test_::obspace()) {
     const eckit::LocalConfiguration testconf(Test_::config(jj), "geovals test");
     const oops::Variables vars(testconf, "state variables");
     const eckit::LocalConfiguration geoconf(Test_::config(jj), "geovals");
-    std::unique_ptr<GeoVaLs_> geovals(new GeoVaLs_(geoconf, Test_::obspace()[jj], vars));
+    std::unique_ptr<GeoVaLs_> geovals(new GeoVaLs_(geoconf, *obspace, vars));
     EXPECT(geovals.get());
     oops::Log::info() << "Testing GeoVaLs: " << *geovals << std::endl;
     geovals.reset();
     EXPECT(!geovals.get());
+    ++jj;
   }
 }
 
@@ -49,14 +52,16 @@ template <typename OBS> void testConstructor() {
 template <typename OBS> void testUtils() {
   typedef ObsTestsFixture<OBS>  Test_;
   typedef oops::GeoVaLs<OBS>    GeoVaLs_;
+  typedef oops::ObsSpace<OBS>   ObsSpace_;
 
   const double tol = 1e-6;
 
-  for (std::size_t jj = 0; jj < Test_::obspace().size(); ++jj) {
+  size_t jj = 0;
+  for (const std::shared_ptr<ObsSpace_> & obspace : Test_::obspace()) {
     const eckit::LocalConfiguration testconf(Test_::config(jj), "geovals test");
     const oops::Variables vars(testconf, "state variables");
     const eckit::LocalConfiguration geoconf(Test_::config(jj), "geovals");
-    GeoVaLs_ gval(geoconf, Test_::obspace()[jj], vars);
+    GeoVaLs_ gval(geoconf, *obspace, vars);
 
     const double zz = dot_product(gval, gval);
 
@@ -119,6 +124,7 @@ template <typename OBS> void testUtils() {
     gval.zero();
     const double zz7 = dot_product(gval, gval);
     EXPECT(zz7 == 0.0);
+    ++jj;
   }
 }
 
@@ -127,13 +133,15 @@ template <typename OBS> void testUtils() {
 template <typename OBS> void testRead() {
   typedef ObsTestsFixture<OBS> Test_;
   typedef oops::GeoVaLs<OBS>   GeoVaLs_;
+  typedef oops::ObsSpace<OBS>   ObsSpace_;
 
   const double tol = 1.0e-9;
-  for (std::size_t jj = 0; jj < Test_::obspace().size(); ++jj) {
+  size_t jj = 0;
+  for (const std::shared_ptr<ObsSpace_> & obspace : Test_::obspace()) {
     const eckit::LocalConfiguration testconf(Test_::config(jj), "geovals test");
     const oops::Variables vars(testconf, "state variables");
     const eckit::LocalConfiguration geoconf(Test_::config(jj), "geovals");
-    GeoVaLs_ gval(geoconf, Test_::obspace()[jj], vars);
+    GeoVaLs_ gval(geoconf, *obspace, vars);
 
     const double xx = testconf.getDouble("norm");
     const double zz = sqrt(dot_product(gval, gval));
@@ -142,6 +150,7 @@ template <typename OBS> void testRead() {
     oops::Log::info() << "zz: " << std::fixed << std::setprecision(8) << zz << std::endl;
 
     EXPECT(oops::is_close(xx, zz, tol));
+    ++jj;
   }
 }
 

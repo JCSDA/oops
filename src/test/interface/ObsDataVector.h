@@ -31,10 +31,11 @@ namespace test {
 template <typename OBS> void testConstructors() {
   typedef ObsTestsFixture<OBS>             Test_;
   typedef oops::ObsDataVector<OBS, float>  ObsDataVector_;
+  typedef oops::ObsSpace<OBS>              ObsSpace_;
 
-  for (std::size_t jj = 0; jj < Test_::obspace().size(); ++jj) {
-    oops::ObsVariables vars(Test_::obspace()[jj].obsvariables());
-    std::unique_ptr<ObsDataVector_> odv1(new ObsDataVector_(Test_::obspace()[jj], vars));
+  for (const std::shared_ptr<ObsSpace_> & obspace : Test_::obspace()) {
+    oops::ObsVariables vars(obspace->obsvariables());
+    std::unique_ptr<ObsDataVector_> odv1(new ObsDataVector_(*obspace, vars));
     EXPECT(odv1.get());
 
     odv1->zero();
@@ -56,16 +57,17 @@ template <typename OBS> void testConstructors() {
 template <typename OBS> void testObsVector() {
   typedef ObsTestsFixture<OBS>             Test_;
   typedef oops::ObsDataVector<OBS, float>  ObsDataVector_;
+  typedef oops::ObsSpace<OBS>              ObsSpace_;
 
   const double tolerance = 1.0e-10;
-  for (std::size_t jj = 0; jj < Test_::obspace().size(); ++jj) {
-    oops::ObsVector<OBS> ov1(Test_::obspace()[jj]);
+  for (const std::shared_ptr<ObsSpace_> & obspace : Test_::obspace()) {
+    oops::ObsVector<OBS> ov1(*obspace);
     ov1.random();
 
     ObsDataVector_ odv(ov1);
     oops::Log::info() << "Printing random ObsDataVector: " << odv << std::endl;
 
-    oops::ObsVector<OBS> ov2(Test_::obspace()[jj]);
+    oops::ObsVector<OBS> ov2(*obspace);
     ov2 = odv;
 
     ov1 -= ov2;

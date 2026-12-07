@@ -73,6 +73,7 @@ class EnsembleObserversBase {
   typedef ObsErrors<OBS>              ObsErrors_;
   typedef Observations<OBS>           Observations_;
   typedef Observers<MODEL, OBS>       Observers_;
+  typedef ObsSpace<OBS>               ObsSpace_;
   typedef ObsSpaces<OBS>              ObsSpaces_;
   typedef PseudoModelState4D<MODEL>   PseudoModel_;
   typedef State<MODEL>                State_;
@@ -198,9 +199,11 @@ class EnsembleObserversBase {
   std::vector<ObsDataInt_> restrictToAssimVariables(const std::vector<ObsDataInt_> & flags) const {
     static const std::string scratchName = "EnsembleObserversBaseAssimVarsScratch";
     std::vector<ObsDataInt_> result;
-    for (size_t jj = 0; jj < obspaces_.size(); ++jj) {
-      flags[jj].save(scratchName);
-      result.emplace_back(obspaces_[jj], assimVariables(obspaces_[jj]), scratchName);
+    for (const auto & flag : flags) {
+      flag.save(scratchName);
+    }
+    for (const std::shared_ptr<ObsSpace_> & obspace : obspaces_) {
+      result.emplace_back(*obspace, assimVariables(*obspace), scratchName);
     }
     return result;
   }
@@ -236,8 +239,8 @@ EnsembleObserversBase<MODEL, OBS>::EnsembleObserversBase(ObsSpaces_ & obspaces,
     nens_(nens),
     modulated_(xbmean != nullptr),
     neig_(0) {
-  for (size_t jj = 0; jj < obspaces_.size(); ++jj) {
-    ObsDataInt_ qcflags(obspaces_[jj], obspaces_[jj].obsvariables());
+  for (const std::shared_ptr<ObsSpace_> & obspace : obspaces_) {
+    ObsDataInt_ qcflags(*obspace, obspace->obsvariables());
     qcflags_.push_back(qcflags);
   }
   if (priorQcFlags != nullptr) {
@@ -270,7 +273,8 @@ void EnsembleObserversBase<MODEL, OBS>::computeHofX4D(
 
   // setup nonlinear postprocessor nonlinear observers
   PostProcessor<State_> post;
-  Observers_ hofx(obspaces_, obsconf_);
+  const eckit::LocalConfiguration getValConf = obsconf_.getSubConfiguration("get values");
+  Observers_ hofx(obspaces_, getValConf);
 
   // initialize nonlinear model postprocessor
   hofx.initialize(geometry_, obsaux, R, post, config);

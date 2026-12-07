@@ -27,7 +27,6 @@
 #include "oops/base/ObsEnsemble.h"
 #include "oops/base/ObsErrors.h"
 #include "oops/base/Observations.h"
-#include "oops/base/ObsLocalizations.h"
 #include "oops/base/ObsSpaces.h"
 #include "oops/base/StateSet.h"
 #include "oops/generic/VerticalLocEV.h"
@@ -69,9 +68,6 @@ class DeterministicGETKF : public LocalEnsembleSolver<MODEL, OBS> {
   typedef ObsError<OBS>               ObsError_;
   typedef ObsErrors<OBS>              ObsErrors_;
   typedef Observations<OBS>           Observations_;
-  typedef Observers<MODEL, OBS>       Observers_;
-  typedef ObserversTLAD<MODEL, OBS>   ObserversTLAD_;
-  typedef ObsLocalizations<MODEL, OBS> ObsLocalizations_;
   typedef ObsSpaces<OBS>              ObsSpaces_;
   typedef PseudoModelState4D<MODEL>   PseudoModel_;
   typedef PseudoLinearModelIncrement4D<MODEL> PseudoLinearModel_;

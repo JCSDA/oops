@@ -33,7 +33,7 @@ class ObsDiagnostics : public util::Printable,
                        private boost::noncopyable,
                        private util::ObjectCounter<ObsDiagnostics<OBS> > {
   typedef typename OBS::ObsDiagnostics   ObsDiags_;
-  typedef ObsSpace<OBS>                  ObsSpace_;
+  typedef interface::ObsSpace<OBS>       ObsSpace_;
   typedef Locations<OBS>                 Locations_;
 
  public:

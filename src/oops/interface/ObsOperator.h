@@ -57,7 +57,7 @@ class ObsOperator : public ObsOperatorBase<OBS>,
   typedef ObsDiagnostics<OBS>        ObsDiags_;
   typedef ObsAuxControl<OBS>         ObsAuxControl_;
   typedef ObsVector<OBS>             ObsVector_;
-  typedef ObsSpace<OBS>              ObsSpace_;
+  typedef interface::ObsSpace<OBS>   ObsSpace_;
   typedef ObsDataVector<OBS, int>    ObsDataInt_;
 
  public:

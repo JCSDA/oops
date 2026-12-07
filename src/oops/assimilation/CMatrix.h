@@ -26,8 +26,8 @@ namespace oops {
    */
 
 template<typename MODEL, typename OBS> class CMatrix {
-  typedef ControlIncrement<MODEL, OBS>    CtrlInc_;
-  typedef ObsAuxPreconditioners<OBS>      Precond_;
+  typedef ControlIncrement<MODEL, OBS>   CtrlInc_;
+  typedef ObsAuxPreconditioners<OBS>     Precond_;
   typedef ObsAuxCovariances<OBS>         ObsAuxCovariances_;
 
  public:

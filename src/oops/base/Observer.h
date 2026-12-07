@@ -21,6 +21,7 @@
 #include "oops/base/GetValueTLADs.h"
 #include "oops/base/Locations.h"
 #include "oops/base/ObsOperatorBase.h"
+#include "oops/base/ObsSpace.h"
 #include "oops/base/ObsVariables.h"
 #include "oops/base/ObsVector.h"
 #include "oops/base/Variables.h"
@@ -31,7 +32,6 @@
 #include "oops/interface/ObsError.h"
 #include "oops/interface/ObsFilter.h"
 #include "oops/interface/ObsOperator.h"
-#include "oops/interface/ObsSpace.h"
 #include "oops/util/Logger.h"
 
 namespace oops {
@@ -59,8 +59,7 @@ class Observer {
 
  public:
 /// \brief Initializes ObsOperators, Locations, and QC data
-  Observer(const ObsSpace_ & obspace, const eckit::Configuration & conf,
-           std::unique_ptr<ObsOperatorBase_> obsOpBase = nullptr);
+  Observer(const ObsSpace_ & obspace, const eckit::Configuration & conf);
 
 /// \brief Initializes variables, obs bias, obs filter (could be different for
 /// different iterations
@@ -101,8 +100,7 @@ class Observer {
 // -----------------------------------------------------------------------------
 
 template <typename MODEL, typename OBS>
-Observer<MODEL, OBS>::Observer(const ObsSpace_ & obspace, const eckit::Configuration & conf,
-                               std::unique_ptr<ObsOperatorBase_> obsOpBase)
+Observer<MODEL, OBS>::Observer(const ObsSpace_ & obspace, const eckit::Configuration & conf)
   : obspace_(obspace), geovars_(), varsizes_(), obsop_(), biascoeff_(nullptr),
     obserrfilter_(obspace_, obspace_.obsvariables(), "ObsError"),
     qcflags_(obspace_, obspace_.obsvariables()), initialized_(false),
@@ -113,11 +111,7 @@ Observer<MODEL, OBS>::Observer(const ObsSpace_ & obspace, const eckit::Configura
   Log::trace() << "Observer::Observer start" << std::endl;
 
   /// Set up observation operators
-  if (obsOpBase == nullptr) {
-    obsop_.reset(new ObsOperator_(obspace_, eckit::LocalConfiguration(conf, "obs operator")));
-  } else {
-    obsop_ = std::move(obsOpBase);
-  }
+  obsop_.reset(new ObsOperator_(obspace_, obspace_.operator_config()));
 
   eckit::LocalConfiguration tmpconf;
   if (conf.get("obs filtering", tmpconf))     filterConf_.set("obs filtering", tmpconf);

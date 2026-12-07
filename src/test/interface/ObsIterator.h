@@ -8,6 +8,7 @@
 #ifndef TEST_INTERFACE_OBSITERATOR_H_
 #define TEST_INTERFACE_OBSITERATOR_H_
 
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -16,8 +17,8 @@
 #include "eckit/config/Configuration.h"
 #include "eckit/testing/Test.h"
 
+#include "oops/base/ObsSpace.h"
 #include "oops/interface/GeometryIterator.h"
-#include "oops/interface/ObsSpace.h"
 #include "oops/runs/Test.h"
 
 #include "test/interface/ObsTestsFixture.h"
@@ -42,16 +43,18 @@ namespace test {
 template <typename OBS> void testBasic() {
   typedef oops::GeometryIterator<OBS>   ObsIterator_;
   typedef ObsTestsFixture<OBS>          Test_;
+  typedef oops::ObsSpace<OBS>           ObsSpace_;
 
-  for (size_t jj = 0; jj < Test_::obspace().size(); ++jj) {
+  size_t jj = 0;
+  for (const std::shared_ptr<ObsSpace_> & obspace : Test_::obspace()) {
     const double tol = Test_::config(jj).getDouble("obs iterator test.tolerance");
 
     // Initialize two iterators (begin and end), test equality
-    ObsIterator_ iter1 = Test_::obspace()[jj].begin();
-    EXPECT(iter1 == Test_::obspace()[jj].begin());
+    ObsIterator_ iter1 = obspace->begin();
+    EXPECT(iter1 == obspace->begin());
 
-    ObsIterator_ iter2 = Test_::obspace()[jj].end();
-    EXPECT(iter2 == Test_::obspace()[jj].end());
+    ObsIterator_ iter2 = obspace->end();
+    EXPECT(iter2 == obspace->end());
 
     // For all current use cases begin() shouldn't be the same as end(); test it
     EXPECT(iter1 != iter2);
@@ -62,7 +65,7 @@ template <typename OBS> void testBasic() {
     // loop over all points in iterator, compute number of those points, and compare
     // with reference
     size_t nlocs = 0;
-    for (ObsIterator_ ii = Test_::obspace()[jj].begin(); ii != Test_::obspace()[jj].end(); ++ii) {
+    for (ObsIterator_ ii = obspace->begin(); ii != obspace->end(); ++ii) {
       nlocs++;
     }
     size_t nlocs_ref = Test_::config(jj).getUnsigned("obs iterator test.reference nlocs");
@@ -83,6 +86,7 @@ template <typename OBS> void testBasic() {
     double z2 = Test_::config(jj).getDouble("obs iterator test.z2", 0.0);
     const eckit::geometry::Point3 point2(lon2, lat2, z2);
     EXPECT((*iter1).distance(point2) <= tol);
+    ++jj;
   }
 }
 

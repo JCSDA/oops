@@ -36,14 +36,16 @@ namespace test {
 template <typename OBS> void testConstructor() {
   typedef ObsTestsFixture<OBS>                 Test_;
   typedef oops::ObsError<OBS>                  Covar_;
+  typedef oops::ObsSpace<OBS>                  ObsSpace_;
 
   std::vector<eckit::LocalConfiguration> conf;
   TestEnvironment::config().get("observations", conf);
 
-  for (std::size_t jj = 0; jj < Test_::obspace().size(); ++jj) {
-    const eckit::LocalConfiguration rconf(conf[jj], "obs error");
-    std::unique_ptr<Covar_> R = std::make_unique<Covar_>(rconf,
-                                                         Test_::obspace()[jj]);
+  size_t jj = 0;
+  for (const std::shared_ptr<ObsSpace_> & obspace : Test_::obspace()) {
+    const eckit::Configuration & obsConf = conf[jj++];
+    const eckit::LocalConfiguration rconf(obsConf, "obs error");
+    std::unique_ptr<Covar_> R = std::make_unique<Covar_>(rconf, *obspace);
     EXPECT(R.get());
     oops::Log::info() << "Testing ObsError: " << *R << std::endl;
     R.reset();
@@ -58,37 +60,40 @@ template <typename OBS> void testConstructor() {
 template <typename OBS> void testReader() {
   typedef ObsTestsFixture<OBS>                 Test_;
   typedef oops::ObsError<OBS>                  Covar_;
+  typedef oops::ObsSpace<OBS>                  ObsSpace_;
   typedef oops::ObsVector<OBS>                 ObsVector_;
 
   std::vector<eckit::LocalConfiguration> conf;
   TestEnvironment::config().get("observations", conf);
 
-  for (std::size_t jj = 0; jj < Test_::obspace().size(); ++jj) {
-    if (!conf[jj].has("obs error test")) {
-        const std::string name = Test_::obspace()[jj].obsname();
+  size_t jj = 0;
+  for (const std::shared_ptr<ObsSpace_> & obspace : Test_::obspace()) {
+    const eckit::Configuration & obsConf = conf[jj++];
+    if (!obsConf.has("obs error test")) {
+        const std::string name = obspace->obsname();
         oops::Log::info() << name + ": Test Reader not found" << std::endl;
         continue;
     }
-    const eckit::LocalConfiguration testConf(conf[jj], "obs error test");
+    const eckit::LocalConfiguration testConf(obsConf, "obs error test");
 
-      if (testConf.getBool("test reader", false)) {
-        const eckit::LocalConfiguration rconf(conf[jj], "obs error");
-        Covar_ R(rconf, Test_::obspace()[jj]);
+    if (testConf.getBool("test reader", false)) {
+      const eckit::LocalConfiguration rconf(obsConf, "obs error");
+      Covar_ R(rconf, *obspace);
 
-        // Read in obs vector from Obsvalues , this will be a unit vector e.g [1, 0, 0]
-        ObsVector_ unit(Test_::obspace()[jj], "ObsValue");
-        R.multiply(unit);
-        ObsVector_ mask(Test_::obspace()[jj]);
-        mask.zero();
-        std::vector<double> unitVec;
-        unit.maskAndSerialize(mask, unitVec);
-        oops::Log::info() << "Column of R matrix: " << std::endl << unitVec << std::endl;
-        std::vector<float> refVec = testConf.getFloatVector("reference");
+      // Read in obs vector from Obsvalues , this will be a unit vector e.g [1, 0, 0]
+      ObsVector_ unit(*obspace, "ObsValue");
+      R.multiply(unit);
+      ObsVector_ mask(*obspace);
+      mask.zero();
+      std::vector<double> unitVec;
+      unit.maskAndSerialize(mask, unitVec);
+      oops::Log::info() << "Column of R matrix: " << std::endl << unitVec << std::endl;
+      std::vector<float> refVec = testConf.getFloatVector("reference");
 
-        // unitVec after Multiplication with R should equal reference vector
-        for (size_t i = 0; i < unitVec.size(); i++) {
-            EXPECT_EQUAL(unitVec[i], refVec[i]);
-        }
+      // unitVec after Multiplication with R should equal reference vector
+      for (size_t i = 0; i < unitVec.size(); i++) {
+          EXPECT_EQUAL(unitVec[i], refVec[i]);
+      }
     }
   }
 }
@@ -98,16 +103,19 @@ template <typename OBS> void testReader() {
 template <typename OBS> void testMultiplies() {
   typedef ObsTestsFixture<OBS>                 Test_;
   typedef oops::ObsError<OBS>                  Covar_;
+  typedef oops::ObsSpace<OBS>                  ObsSpace_;
   typedef oops::ObsVector<OBS>                 ObsVector_;
 
   std::vector<eckit::LocalConfiguration> conf;
   TestEnvironment::config().get("observations", conf);
 
-  for (std::size_t jj = 0; jj < Test_::obspace().size(); ++jj) {
-    ObsVector_ obserr(Test_::obspace()[jj], "ObsError");
+  size_t jj = 0;
+  for (const std::shared_ptr<ObsSpace_> & obspace : Test_::obspace()) {
+    const eckit::Configuration & obsConf = conf[jj++];
+    ObsVector_ obserr(*obspace, "ObsError");
 
-    const eckit::LocalConfiguration rconf(conf[jj], "obs error");
-    Covar_ R(rconf, Test_::obspace()[jj]);
+    const eckit::LocalConfiguration rconf(obsConf, "obs error");
+    Covar_ R(rconf, *obspace);
 
     double RMSE_tolerance = rconf.getDouble("Obs Error test tolerance", 1.e-10);
     // RMSE should be equal to the rms that was read from the file
@@ -117,7 +125,7 @@ template <typename OBS> void testMultiplies() {
     R.update(obserr);
 
     // create random vector dy and its copies dy1, dy2
-    ObsVector_ dy(Test_::obspace()[jj], "");
+    ObsVector_ dy(*obspace, "");
     R.randomize(dy);
     ObsVector_ dy1(dy);
     ObsVector_ dy2(dy);
@@ -145,17 +153,20 @@ template <typename OBS> void testMultiplies() {
 template <typename OBS> void testAccessors() {
   typedef ObsTestsFixture<OBS>                 Test_;
   typedef oops::ObsError<OBS>                  Covar_;
+  typedef oops::ObsSpace<OBS>                  ObsSpace_;
   typedef oops::ObsVector<OBS>                 ObsVector_;
 
   std::vector<eckit::LocalConfiguration> conf;
   TestEnvironment::config().get("observations", conf);
 
-  for (std::size_t jj = 0; jj < Test_::obspace().size(); ++jj) {
-    ObsVector_ obserr(Test_::obspace()[jj], "ObsError");
+  size_t jj = 0;
+  for (const std::shared_ptr<ObsSpace_> & obspace : Test_::obspace()) {
+    const eckit::Configuration & obsConf = conf[jj++];
+    ObsVector_ obserr(*obspace, "ObsError");
 
-    const eckit::LocalConfiguration rconf(conf[jj], "obs error");
+    const eckit::LocalConfiguration rconf(obsConf, "obs error");
     double RMSE_tolerance = rconf.getDouble("RMSE tolerance", 1.e-10);
-    Covar_ R(rconf, Test_::obspace()[jj]);
+    Covar_ R(rconf, *obspace);
 
     ObsVector_ dy(R.obserrors());
     oops::Log::info() << "ObsError: " << dy << std::endl;
@@ -174,7 +185,7 @@ template <typename OBS> void testAccessors() {
     EXPECT(oops::is_close(R.obserrors().rms(), dy.rms(), RMSE_tolerance));
 
     R.save("Ones");
-    ObsVector_ testOnes(Test_::obspace()[jj], "Ones");
+    ObsVector_ testOnes(*obspace, "Ones");
     EXPECT(oops::is_close(dy.rms(), testOnes.rms(), RMSE_tolerance));
   }
 }
@@ -184,6 +195,7 @@ template <typename OBS> void testAccessors() {
 template <typename OBS> void testLocalize() {
   typedef ObsTestsFixture<OBS>                 Test_;
   typedef oops::ObsError<OBS>                  Covar_;
+  typedef oops::ObsSpace<OBS>                  ObsSpace_;
   typedef oops::ObsVector<OBS>                 ObsVector_;
 
   std::vector<eckit::LocalConfiguration> conf;
@@ -191,17 +203,19 @@ template <typename OBS> void testLocalize() {
 
   bool testLocalize;
 
-  for (std::size_t jj = 0; jj < Test_::obspace().size(); ++jj) {
-    if (conf[jj].has("obs error test")) {
-      const eckit::LocalConfiguration testConf(conf[jj], "obs error test");
+  size_t jj = 0;
+  for (const std::shared_ptr<ObsSpace_> & obspace : Test_::obspace()) {
+    const eckit::Configuration & obsConf = conf[jj++];
+    if (obsConf.has("obs error test")) {
+      const eckit::LocalConfiguration testConf(obsConf, "obs error test");
       testLocalize = testConf.getBool("test localization", true);
     } else {
       testLocalize = true;
     }
-    const eckit::LocalConfiguration rconf(conf[jj], "obs error");
-    Covar_ R(rconf, Test_::obspace()[jj]);
+    const eckit::LocalConfiguration rconf(obsConf, "obs error");
+    Covar_ R(rconf, *obspace);
 
-    ObsVector_ maskmissing(Test_::obspace()[jj]);
+    ObsVector_ maskmissing(*obspace);
     maskmissing.ones();
     maskmissing *= util::missingValue<double>();
     if (testLocalize) {
@@ -211,7 +225,7 @@ template <typename OBS> void testLocalize() {
       EXPECT_THROWS(R.localize(maskmissing));
     }
 
-    ObsVector_ maskones(Test_::obspace()[jj]);
+    ObsVector_ maskones(*obspace);
     maskones.ones();
     if (testLocalize) {
       R.localize(maskones);
@@ -219,7 +233,7 @@ template <typename OBS> void testLocalize() {
       EXPECT_THROWS(R.localize(maskones));
     }
 
-    ObsVector_ masknegative(Test_::obspace()[jj]);
+    ObsVector_ masknegative(*obspace);
     masknegative.ones();
     masknegative *= -1;
     if (testLocalize) {
@@ -235,18 +249,21 @@ template <typename OBS> void testLocalize() {
 template <typename OBS> void testLocalInverseMultiply() {
   typedef ObsTestsFixture<OBS>                 Test_;
   typedef oops::ObsError<OBS>                  Covar_;
+  typedef oops::ObsSpace<OBS>                  ObsSpace_;
   typedef oops::ObsVector<OBS>                 ObsVector_;
 
   std::vector<eckit::LocalConfiguration> conf;
   TestEnvironment::config().get("observations", conf);
 
-  for (std::size_t jj = 0; jj < Test_::obspace().size(); ++jj) {
-    if (!conf[jj].has("obs error test")) {
-        const std::string name = Test_::obspace()[jj].obsname();
+  size_t jj = 0;
+  for (const std::shared_ptr<ObsSpace_> & obspace : Test_::obspace()) {
+    const eckit::Configuration & obsConf = conf[jj++];
+    if (!obsConf.has("obs error test")) {
+        const std::string name = obspace->obsname();
         oops::Log::info() << name + ": obs error test not found" << std::endl;
         continue;
     }
-    const eckit::LocalConfiguration testConf(conf[jj], "obs error test");
+    const eckit::LocalConfiguration testConf(obsConf, "obs error test");
 
     // It is only possible to run this test if the `localize()` function has been
     // implemented for the obs error class.
@@ -254,11 +271,11 @@ template <typename OBS> void testLocalInverseMultiply() {
       continue;
     }
 
-    const eckit::LocalConfiguration rconf(conf[jj], "obs error");
-    Covar_ R(rconf, Test_::obspace()[jj]);
+    const eckit::LocalConfiguration rconf(obsConf, "obs error");
+    Covar_ R(rconf, *obspace);
 
     // Perform localization.
-    ObsVector_ maskones(Test_::obspace()[jj]);
+    ObsVector_ maskones(*obspace);
     maskones.ones();
     R.localize(maskones);
 
@@ -281,12 +298,12 @@ template <typename OBS> void testLocalInverseMultiply() {
     }
 
     // Compute O-B.
-    ObsVector_ omb(Test_::obspace()[jj], "ObsValue");
-    const ObsVector_ bkg(Test_::obspace()[jj], "GsiHofX");
+    ObsVector_ omb(*obspace, "ObsValue");
+    const ObsVector_ bkg(*obspace, "GsiHofX");
     omb -= bkg;
 
     // Obs Error used for masking.
-    const ObsVector_ err(Test_::obspace()[jj], "ObsError");
+    const ObsVector_ err(*obspace, "ObsError");
 
     // Convert omb into its localized version (local_omb).
     std::vector<double> vals;

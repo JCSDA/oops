@@ -33,10 +33,12 @@ namespace test {
 template <typename OBS> void testConstructor() {
   typedef ObsTestsFixture<OBS>  Test_;
   typedef oops::ObsAuxControl<OBS>    ObsAux_;
+  typedef oops::ObsSpace<OBS>   ObsSpace_;
 
-  for (std::size_t jj = 0; jj < Test_::obspace().size(); ++jj) {
+  size_t jj = 0;
+  for (const std::shared_ptr<ObsSpace_> & obspace : Test_::obspace()) {
     eckit::LocalConfiguration biasconf = Test_::config(jj).getSubConfiguration("obs bias");
-    std::unique_ptr<ObsAux_> bias(new ObsAux_(Test_::obspace()[jj], biasconf));
+    std::unique_ptr<ObsAux_> bias(new ObsAux_(*obspace, biasconf));
     EXPECT(bias.get());
     oops::Log::info() << "Testing ObsAuxControl: " << *bias << std::endl;
 
@@ -50,6 +52,7 @@ template <typename OBS> void testConstructor() {
 
     bias.reset();
     EXPECT(!bias.get());
+    ++jj;
   }
 }
 
@@ -58,10 +61,12 @@ template <typename OBS> void testConstructor() {
 template <typename OBS> void testCopyConstructor() {
   typedef ObsTestsFixture<OBS>  Test_;
   typedef oops::ObsAuxControl<OBS>    ObsAux_;
+  typedef oops::ObsSpace<OBS>   ObsSpace_;
 
-  for (std::size_t jj = 0; jj < Test_::obspace().size(); ++jj) {
+  size_t jj = 0;
+  for (const std::shared_ptr<ObsSpace_> & obspace : Test_::obspace()) {
     eckit::LocalConfiguration biasconf = Test_::config(jj).getSubConfiguration("obs bias");
-    std::unique_ptr<ObsAux_> bias(new ObsAux_(Test_::obspace()[jj], biasconf));
+    std::unique_ptr<ObsAux_> bias(new ObsAux_(*obspace, biasconf));
 
     std::unique_ptr<ObsAux_> other(new ObsAux_(*bias));
     EXPECT(other.get());
@@ -70,6 +75,7 @@ template <typename OBS> void testCopyConstructor() {
     EXPECT(!other.get());
 
     EXPECT(bias.get());
+    ++jj;
   }
 }
 

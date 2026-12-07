@@ -38,15 +38,18 @@ namespace test {
 /// \brief tests constructor and print method
 template <typename OBS> void testConstructor() {
   typedef oops::ObsOperator<OBS>             ObsOperator_;
+  typedef oops::ObsSpace<OBS>                ObsSpace_;
   typedef ObsTestsFixture<OBS>               Test_;
 
   const std::vector<eckit::LocalConfiguration> obsConfs =
       TestEnvironment::config().getSubConfigurations("observations");
 
-  for (std::size_t jj = 0; jj < Test_::obspace().size(); ++jj) {
-    const eckit::LocalConfiguration obsOpConf(obsConfs[jj], "obs operator");
-    if (!obsConfs[jj].has("expect constructor to throw exception with message")) {
-      auto hop = std::make_unique<ObsOperator_>(Test_::obspace()[jj], obsOpConf);
+  size_t jj = 0;
+  for (const std::shared_ptr<ObsSpace_> & obspace : Test_::obspace()) {
+    const eckit::Configuration & obsConf = obsConfs[jj++];
+    const eckit::LocalConfiguration obsOpConf(obsConf, "obs operator");
+    if (!obsConf.has("expect constructor to throw exception with message")) {
+      auto hop = std::make_unique<ObsOperator_>(*obspace, obsOpConf);
       EXPECT(hop.get());
       oops::Log::info() << "Testing ObsOperator: " << *hop << std::endl;
       hop.reset();
@@ -54,9 +57,8 @@ template <typename OBS> void testConstructor() {
     } else {
       // The constructor is expected to throw an exception containing the specified string.
       const std::string expectedMessage =
-          obsConfs[jj].getString("expect constructor to throw exception with message");
-      EXPECT_THROWS_MSG(ObsOperator_(Test_::obspace()[jj], obsOpConf),
-                        expectedMessage.c_str());
+          obsConf.getString("expect constructor to throw exception with message");
+      EXPECT_THROWS_MSG(ObsOperator_(*obspace, obsOpConf), expectedMessage.c_str());
     }
   }
 }
@@ -68,51 +70,50 @@ template <typename OBS> void testSimulateObs() {
   typedef oops::ObsDiagnostics<OBS>    ObsDiags_;
   typedef oops::ObsAuxControl<OBS>     ObsAuxCtrl_;
   typedef oops::ObsOperator<OBS>       ObsOperator_;
+  typedef oops::ObsSpace<OBS>          ObsSpace_;
   typedef oops::ObsVector<OBS>         ObsVector_;
   typedef ObsTestsFixture<OBS>         Test_;
 
   const std::vector<eckit::LocalConfiguration> obsConfs =
       TestEnvironment::config().getSubConfigurations("observations");
 
-  for (std::size_t jj = 0; jj < Test_::obspace().size(); ++jj) {
-    const eckit::Configuration & obsConf = obsConfs[jj];
+  size_t jj = 0;
+  for (const std::shared_ptr<ObsSpace_> & obspace : Test_::obspace()) {
+    const eckit::Configuration & obsConf = obsConfs[jj++];
     if (obsConf.has("expect constructor to throw exception with message"))
       continue;
 
     // initialize observation operator (set variables requested from the model,
     // variables simulated by the observation operator, other init)
 
-    oops::ObsDataVector<OBS, int> qc_flags(
-      Test_::obspace()[jj],
-      Test_::obspace()[jj].obsvariables(),
-      std::string());
+    oops::ObsDataVector<OBS, int> qc_flags(*obspace, obspace->obsvariables(), std::string());
     const eckit::LocalConfiguration obsOpConf(obsConf, "obs operator");
-    ObsOperator_ hop(Test_::obspace()[jj], obsOpConf);
+    ObsOperator_ hop(*obspace, obsOpConf);
 
     // initialize bias correction
     const eckit::LocalConfiguration bconf = obsConf.getSubConfiguration("obs bias");
-    ObsAuxCtrl_ ybias(Test_::obspace()[jj], bconf);
+    ObsAuxCtrl_ ybias(*obspace, bconf);
 
     // initialize geovals
     oops::Variables hopvars = hop.requiredVars();
     oops::Variables reducedHopvars = ybias.requiredVars();
     hopvars += reducedHopvars;  // the reduced format is derived from the sampled format
     // read geovals from the file (in the sampled format)
-    GeoVaLs_ gval(eckit::LocalConfiguration(obsConf, "geovals"), Test_::obspace()[jj], hopvars);
+    GeoVaLs_ gval(eckit::LocalConfiguration(obsConf, "geovals"), *obspace, hopvars);
     // convert geovals to the reduced format
     hop.computeReducedVars(reducedHopvars, gval);
 
     // create obsvector to hold H(x)
-    ObsVector_ hofx(Test_::obspace()[jj]);
+    ObsVector_ hofx(*obspace);
 
     // create obsvector to hold bias
-    ObsVector_ bias(Test_::obspace()[jj]);
+    ObsVector_ bias(*obspace);
     bias.zero();
 
     // create diagnostics to hold HofX diags
     oops::ObsVariables diagvars;
     diagvars += ybias.requiredHdiagnostics();
-    ObsDiags_ diags(Test_::obspace()[jj], hop.locations(), diagvars);
+    ObsDiags_ diags(*obspace, hop.locations(), diagvars);
 
     // call H(x), save result in the output file as @hofx
     if (obsConf.has("expect simulateObs to throw exception with message")) {
@@ -133,7 +134,7 @@ template <typename OBS> void testSimulateObs() {
     if (obsConf.has("vector ref")) {
       // if reference h(x) is saved in file as a vector, read from file
       // and compare the norm of difference to zero
-      ObsVector_ obsref(Test_::obspace()[jj], obsConf.getString("vector ref"));
+      ObsVector_ obsref(*obspace, obsConf.getString("vector ref"));
       obsref -= hofx;
       const double zz = obsref.rms();
       oops::Log::info() << "Vector difference between reference and computed: " << obsref;
@@ -142,7 +143,7 @@ template <typename OBS> void testSimulateObs() {
     } else if (obsConf.has("norm ref")) {
       // if reference h(x) is saved in file as a vector, read from file
       // and compare the difference, normalised by the reference values to zero
-      ObsVector_ obsref(Test_::obspace()[jj], obsConf.getString("norm ref"));
+      ObsVector_ obsref(*obspace, obsConf.getString("norm ref"));
       obsref -= hofx;
       obsref /= hofx;
       const double zz = obsref.rms();

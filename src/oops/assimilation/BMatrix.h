@@ -15,9 +15,9 @@
 
 #include "oops/assimilation/ControlIncrement.h"
 #include "oops/assimilation/CostFunction.h"
-#include "oops/base/ObsAuxCovariances.h"
 
 namespace oops {
+  template<typename OBS> class ObsAuxCovariances;
 
   /// The \f$ B \f$ matrix.
   /*!
@@ -28,7 +28,6 @@ namespace oops {
 template<typename MODEL, typename OBS> class BMatrix : private boost::noncopyable {
   typedef ControlIncrement<MODEL, OBS>    CtrlInc_;
   typedef CostFunction<MODEL, OBS>        CostFct_;
-  typedef ObsAuxCovariances<OBS>          ObsAuxCovars_;
 
  public:
   explicit BMatrix(const CostFct_ & j): j_(j) {}
@@ -37,7 +36,7 @@ template<typename MODEL, typename OBS> class BMatrix : private boost::noncopyabl
   }
 
   /// Return ObsBias block of control variable error covariances
-  const ObsAuxCovars_ & obsAuxCovariance() const {return j_.jb().jbObsBias().covariance();}
+  const ObsAuxCovariances<OBS> & obsAuxCovariance() const {return j_.jb().jbObsBias().covariance();}
 
  private:
   CostFct_ const & j_;

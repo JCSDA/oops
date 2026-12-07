@@ -23,7 +23,6 @@
 #include "oops/assimilation/CostJbObsAux.h"
 #include "oops/assimilation/CostJbState.h"
 #include "oops/base/Geometry.h"
-#include "oops/base/ObsAuxCovariances.h"
 #include "oops/base/ObsSpaces.h"
 #include "oops/base/PostProcessor.h"
 #include "oops/base/PostProcessorTLAD.h"
@@ -53,7 +52,6 @@ template<typename MODEL, typename OBS> class CostJbTotal {
   typedef ObsSpaces<OBS>                ObsSpaces_;
   typedef PostProcessor<State_>         PostProc_;
   typedef PostProcessorTLAD<MODEL>      PostProcTLAD_;
-  typedef ObsAuxCovariances<OBS>        ObsAuxCovars_;
 
  public:
 /// Construct \f$ J_b\f$.
@@ -145,8 +143,7 @@ CostJbTotal<MODEL, OBS>::CostJbTotal(JbState_ * jb,
                                      const eckit::Configuration & conf,
                                      const Geometry_ & resol, const ObsSpaces_ & odb)
   : odb_(odb), conf_(conf), jb_(jb), jbModBias_(conf, resol),
-    jbObsBias_(std::make_unique<JbObsAux_>(odb,
-                              conf.getSubConfiguration("observations.observers"))),
+    jbObsBias_(std::make_unique<JbObsAux_>(odb)),
     xb_(jb_->background(), jbModBias_.background(), jbObsBias_->background()),
     resol_(nullptr), timeWindow_(eckit::LocalConfiguration(conf, "time window")),
     innerConf_(), dxFG_(), xx_(), traj_(), jqtraj_()
@@ -161,7 +158,7 @@ CostJbTotal<MODEL, OBS>::CostJbTotal(JbState_ * jb,
 template<typename MODEL, typename OBS>
 CostJbTotal<MODEL, OBS>::~CostJbTotal() {
   Log::trace() << "CostJbTotal::~CostJbTotal start" << std::endl;
-  jbObsBias_->covariance().write(jbObsBias_->covariance().config());
+  jbObsBias_->covariance().write();
   Log::trace() << "CostJbTotal::~CostJbTotal done" << std::endl;
 }
 
@@ -407,7 +404,7 @@ void CostJbTotal<MODEL, OBS>::applyContDaUpdate(const eckit::Configuration & cda
     timeWindow_ = newWindow;
   }
   jb_->applyContDaUpdate(cdaConfig, newtimes, xx);
-  jbObsBias_.reset(new JbObsAux_(odb_, conf_.getSubConfiguration("observations.observers")));
+  jbObsBias_.reset(new JbObsAux_(odb_));
 
   if (xx) {
     xb_.state() = xx->state();

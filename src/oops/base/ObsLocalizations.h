@@ -32,12 +32,13 @@ class ObsLocalizations : public util::Printable,
   typedef GeometryIterator<MODEL>  GeometryIterator_;
   typedef Departures<OBS>          Observations_;
   typedef ObsLocalization<MODEL, OBS> ObsLocalization_;
+  typedef ObsSpace<OBS>            ObsSpace_;
   typedef ObsSpaces<OBS>           ObsSpaces_;
 
  public:
   static const std::string classname() {return "oops::ObsLocalizations";}
 
-  ObsLocalizations(const eckit::Configuration &, const ObsSpaces_ &);
+  explicit ObsLocalizations(const ObsSpaces_ &);
 
   void computeLocalization(const GeometryIterator_ & point,
                            Observations_ & obsvectors) const;
@@ -52,19 +53,17 @@ class ObsLocalizations : public util::Printable,
 // -----------------------------------------------------------------------------
 
 template <typename MODEL, typename OBS>
-ObsLocalizations<MODEL, OBS>::ObsLocalizations(const eckit::Configuration & config,
-                                               const ObsSpaces_ & obspaces) {
+ObsLocalizations<MODEL, OBS>::ObsLocalizations(const ObsSpaces_ & obspaces) {
   Log::trace() << "ObsLocalizations<MODEL, OBS>::create starting" << std::endl;
-  std::vector<eckit::LocalConfiguration> obsconf = config.getSubConfigurations();
   //  loop over ob spaces
-  for (size_t jj = 0; jj < obsconf.size(); ++jj) {
+  for (const std::shared_ptr<ObsSpace_> & obspace : obspaces) {
     std::vector<eckit::LocalConfiguration> obsLocConfigs;
     //  retrieve a vector of obs localizations and loop over them
-    if (obsconf[jj].has("obs localizations"))
-      obsLocConfigs = obsconf[jj].getSubConfigurations("obs localizations");
+    if (obspace->obs_config().has("obs localizations"))
+      obsLocConfigs = obspace->obs_config().getSubConfigurations("obs localizations");
     std::vector<std::unique_ptr<ObsLocalization_> > tmpVector;
     for (size_t oli = 0; oli < obsLocConfigs.size(); ++oli) {
-      tmpVector.emplace_back(new ObsLocalization_(obsLocConfigs[oli], obspaces[jj]));
+      tmpVector.emplace_back(new ObsLocalization_(obsLocConfigs[oli], *obspace));
     }
     //  move a vector of unique pointers form temp array to vector of vectors
     local_.emplace_back(std::move(tmpVector));

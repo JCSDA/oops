@@ -33,10 +33,11 @@ namespace test {
 /// \brief tests constructor and print method
 template <typename OBS> void testConstructor() {
   typedef ObsTestsFixture<OBS>  Test_;
+  typedef oops::ObsSpace<OBS>   ObsSpace_;
   typedef oops::ObsVector<OBS>  ObsVector_;
 
-  for (std::size_t jj = 0; jj < Test_::obspace().size(); ++jj) {
-    std::unique_ptr<ObsVector_> ov(new ObsVector_(Test_::obspace()[jj]));
+  for (const std::shared_ptr<ObsSpace_> & obspace : Test_::obspace()) {
+    std::unique_ptr<ObsVector_> ov(new ObsVector_(*obspace));
     EXPECT(ov.get());
     oops::Log::info() << "Printing zero ObsVector: " << *ov << std::endl;
     ov.reset();
@@ -48,10 +49,11 @@ template <typename OBS> void testConstructor() {
 
 template <typename OBS> void testCopyConstructor() {
   typedef ObsTestsFixture<OBS>  Test_;
+  typedef oops::ObsSpace<OBS>   ObsSpace_;
   typedef oops::ObsVector<OBS>  ObsVector_;
 
-  for (std::size_t jj = 0; jj < Test_::obspace().size(); ++jj) {
-    std::unique_ptr<ObsVector_> ov(new ObsVector_(Test_::obspace()[jj]));
+  for (const std::shared_ptr<ObsSpace_> & obspace : Test_::obspace()) {
+    std::unique_ptr<ObsVector_> ov(new ObsVector_(*obspace));
 
     ov->random();
     oops::Log::info() << "Printing random ObsVector: " << *ov << std::endl;
@@ -76,16 +78,17 @@ template <typename OBS> void testCopyConstructor() {
 /// Test the constructor taking a std::unique_ptr<OBS::ObsVector>.
 template <typename OBS> void testWrappingConstructor() {
   typedef ObsTestsFixture<OBS>  Test_;
+  typedef oops::ObsSpace<OBS>   ObsSpace_;
   typedef oops::ObsVector<OBS>  ObsVector_;
 
-  for (std::size_t jj = 0; jj < Test_::obspace().size(); ++jj) {
-    ObsVector_ ov(Test_::obspace()[jj]);
+  for (const std::shared_ptr<ObsSpace_> & obspace : Test_::obspace()) {
+    ObsVector_ ov(*obspace);
 
     ov.random();
     oops::Log::info() << "Printing random ObsVector: " << ov << std::endl;
 
     ObsVector_ other(std::make_unique<typename OBS::ObsVector_>(ov->obsvector()),
-                     Test_::obspace()[jj]);
+                     *obspace);
 
     const double ov2 = dot_product(ov, ov);
     const double other2 = dot_product(other, other);
@@ -102,11 +105,12 @@ template <typename OBS> void testWrappingConstructor() {
 /// - dot_product of a vector of ones with self is equal to nobs
 template <typename OBS> void testNotZero() {
   typedef ObsTestsFixture<OBS>  Test_;
+  typedef oops::ObsSpace<OBS>   ObsSpace_;
   typedef oops::ObsVector<OBS>  ObsVector_;
   const double zero = 0.0;
 
-  for (std::size_t jj = 0; jj < Test_::obspace().size(); ++jj) {
-    ObsVector_ ov1(Test_::obspace()[jj]);
+  for (const std::shared_ptr<ObsSpace_> & obspace : Test_::obspace()) {
+    ObsVector_ ov1(*obspace);
     ov1.random();
 
     const double zz = dot_product(ov1, ov1);
@@ -128,10 +132,12 @@ template <typename OBS> void testNotZero() {
 
 template <typename OBS> void testLinearAlgebra() {
   typedef ObsTestsFixture<OBS>  Test_;
+  typedef oops::ObsSpace<OBS>   ObsSpace_;
   typedef oops::ObsVector<OBS>  ObsVector_;
+
   const double tolerance = 1.0e-8;
-  for (std::size_t jj = 0; jj < Test_::obspace().size(); ++jj) {
-    ObsVector_ ov1(Test_::obspace()[jj]);
+  for (const std::shared_ptr<ObsSpace_> & obspace : Test_::obspace()) {
+    ObsVector_ ov1(*obspace);
     ov1.random();
 
     // test *=, += and -=
@@ -173,14 +179,15 @@ template <typename OBS> void testLinearAlgebra() {
 // -----------------------------------------------------------------------------
 template <typename OBS> void testReadWrite() {
   typedef ObsTestsFixture<OBS>  Test_;
+  typedef oops::ObsSpace<OBS>   ObsSpace_;
   typedef oops::ObsVector<OBS>  ObsVector_;
   const double tolerance = 1.0e-8;
-  for (std::size_t jj = 0; jj < Test_::obspace().size(); ++jj) {
-    ObsVector_ ov1(Test_::obspace()[jj]);
+  for (const std::shared_ptr<ObsSpace_> & obspace : Test_::obspace()) {
+    ObsVector_ ov1(*obspace);
     ov1.random();
 
     ov1.save("test");
-    ObsVector_ ov2(Test_::obspace()[jj], "test");
+    ObsVector_ ov2(*obspace, "test");
     ov2 -= ov1;
     EXPECT(dot_product(ov2, ov2) < tolerance);
   }
@@ -201,10 +208,9 @@ template <typename OBS> void testMask() {
   typedef oops::ObsSpace<OBS>            ObsSpace_;
   typedef oops::ObsVector<OBS>           ObsVector_;
 
-  for (std::size_t jj = 0; jj < Test_::obspace().size(); ++jj) {
-    const ObsSpace_ & obspace = Test_::obspace()[jj];
-
-    ObsVector_ reference(obspace);
+  size_t jj = 0;
+  for (const std::shared_ptr<ObsSpace_> & obspace : Test_::obspace()) {
+    ObsVector_ reference(*obspace);
     reference.random();
     oops::Log::info() << "ObsVector before masking: " << reference << std::endl;
 
@@ -213,7 +219,7 @@ template <typename OBS> void testMask() {
     EXPECT(nobs_all > 0);
 
     /// apply empty mask, check that vector is the same
-    ObsVector_ unsetmask(obspace);
+    ObsVector_ unsetmask(*obspace);
     unsetmask.zero();
     ObsVector_ with_unsetmask(reference);
     with_unsetmask.mask(unsetmask);
@@ -241,16 +247,16 @@ template <typename OBS> void testMask() {
       // Hack for mask with ones: use ObsVector set to ones, write to ObsSpace,
       // then read as ObsDataVector.
       maskvarname = "set_mask";
-      ObsVector_ tmp(obspace);
+      ObsVector_ tmp(*obspace);
       tmp.ones();
       tmp.save(maskvarname);
     }
     // emulate the flow in the applications: ObsDataVector_ obs errors
     // get masked with ObsDataVectorInt_ QC flags; then copied into ObsVector
     // obs errors, and used as a mask for another ObsVector (e.g. H(x)).
-    ObsDataVectorInt_ qcmask(obspace, obspace.assimvariables(), maskvarname);
-    ObsDataVector_ masked_withqc(obspace, obspace.assimvariables());
-    ObsVector_ mask(obspace);
+    ObsDataVectorInt_ qcmask(*obspace, obspace->assimvariables(), maskvarname);
+    ObsDataVector_ masked_withqc(*obspace, obspace->assimvariables());
+    ObsVector_ mask(*obspace);
     masked_withqc.mask(qcmask);
     mask = masked_withqc;
 
@@ -331,8 +337,10 @@ template <typename OBS> void testMask() {
     // check that the size is consistent with reference for this MPI task
     EXPECT_EQUAL(static_cast<size_t>(with_mask_vec.size()),
                  nobs_after_mask_local[Test_::comm().rank()]);
+    ++jj;
   }
 }
+
 // -----------------------------------------------------------------------------
 
 template <typename OBS>

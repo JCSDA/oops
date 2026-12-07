@@ -31,15 +31,18 @@ namespace test {
 /// \brief testing constructor and print method
 template <typename OBS> void testConstructor() {
   typedef ObsTestsFixture<OBS>  Test_;
+  typedef oops::ObsSpace<OBS>            ObsSpace_;
   typedef oops::ObsAuxCovariance<OBS>    Covariance_;
 
-  for (std::size_t jj = 0; jj < Test_::obspace().size(); ++jj) {
+  size_t jj = 0;
+  for (const std::shared_ptr<ObsSpace_> & obspace : Test_::obspace()) {
     eckit::LocalConfiguration biasconf = Test_::config(jj).getSubConfiguration("obs bias");
-    std::unique_ptr<Covariance_> cov(new Covariance_(Test_::obspace()[jj], biasconf));
+    std::unique_ptr<Covariance_> cov(new Covariance_(*obspace, biasconf));
     EXPECT(cov.get());
     oops::Log::info() << "Testing ObsAuxCovariance: " << *cov << std::endl;
     cov.reset();
     EXPECT(!cov.get());
+    ++jj;
   }
 }
 

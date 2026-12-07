@@ -12,6 +12,7 @@
 #define OOPS_BASE_OBSERVATIONS_H_
 
 #include <cstddef>
+#include <memory>
 #include <ostream>
 #include <sstream>
 #include <string>
@@ -37,6 +38,7 @@ namespace oops {
 template <typename OBS> class Observations : public util::Printable {
   typedef Departures<OBS>          Departures_;
   typedef ObsErrors<OBS>           ObsErrors_;
+  typedef ObsSpace<OBS>            ObsSpace_;
   typedef ObsSpaces<OBS>           ObsSpaces_;
   typedef ObsVector<OBS>           ObsVector_;
   template <typename DATA> using ObsDataVec_ = std::vector<ObsDataVector<OBS, DATA>>;
@@ -92,12 +94,12 @@ template <typename OBS> class Observations : public util::Printable {
 // =============================================================================
 
 template <typename OBS>
-Observations<OBS>::Observations(const ObsSpaces_ & obsdb,
-                                const std::string & name): obsdb_(obsdb), obs_()
+Observations<OBS>::Observations(const ObsSpaces_ & obsdb, const std::string & name)
+  : obsdb_(obsdb), obs_()
 {
   obs_.reserve(obsdb.size());
-  for (std::size_t jj = 0; jj < obsdb.size(); ++jj) {
-    obs_.emplace_back(obsdb[jj], name);
+  for (const std::shared_ptr<ObsSpace_> & obspace : obsdb) {
+    obs_.emplace_back(*obspace, name);
   }
   Log::trace() << "Observations created" << std::endl;
 }
@@ -234,7 +236,7 @@ std::string Observations<OBS>::info(const ObsDataVec_<int> & qcflags,
 // -----------------------------------------------------------------------------
 template <typename OBS>
 void Observations<OBS>::readAppended(const std::string & name) {
-  for (std::size_t jj = 0; jj < obsdb_.size(); ++jj) {
+  for (std::size_t jj = 0; jj < obs_.size(); ++jj) {
     obs_[jj].readAppended(name);
   }
   Log::trace() << "Observations::applyContDaUpdate, Observations appended" << std::endl;

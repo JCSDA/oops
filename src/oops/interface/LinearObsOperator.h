@@ -48,7 +48,7 @@ class LinearObsOperator : public util::Printable,
   typedef GeoVaLs<OBS>             GeoVaLs_;
   typedef ObsAuxControl<OBS>       ObsAuxControl_;
   typedef ObsAuxIncrement<OBS>     ObsAuxIncrement_;
-  typedef ObsSpace<OBS>            ObsSpace_;
+  typedef interface::ObsSpace<OBS> ObsSpace_;
   typedef ObsVector<OBS>           ObsVector_;
   typedef ObsDataVector<OBS, int>  ObsDataInt_;
 

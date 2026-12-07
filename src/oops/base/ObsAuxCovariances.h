@@ -20,6 +20,7 @@
 #include "oops/base/ObsAuxControls.h"
 #include "oops/base/ObsAuxIncrements.h"
 #include "oops/base/ObsAuxPreconditioners.h"
+#include "oops/base/ObsSpace.h"
 #include "oops/base/ObsSpaces.h"
 #include "oops/interface/ObsAuxCovariance.h"
 #include "oops/interface/ObsAuxPreconditioner.h"
@@ -35,16 +36,17 @@ namespace oops {
 template <typename OBS>
 class ObsAuxCovariances : public util::Printable,
                           private boost::noncopyable {
-  typedef ObsAuxCovariance<OBS>         ObsAuxCovariance_;
+  typedef ObsAuxCovariance<OBS>         ObsAuxCov_;
   typedef ObsAuxControls<OBS>           ObsAuxControls_;
   typedef ObsAuxIncrements<OBS>         ObsAuxIncrements_;
+  typedef ObsSpace<OBS>                 ObsSpace_;
   typedef ObsSpaces<OBS>                ObsSpaces_;
   typedef ObsAuxPreconditioners<OBS>    ObsAuxPreconditioners_;
 
  public:
   static const std::string classname() {return "oops::ObsAuxCovariances";}
 
-  ObsAuxCovariances(const ObsSpaces_ &, const eckit::Configuration &);
+  explicit ObsAuxCovariances(const ObsSpaces_ &);
   ~ObsAuxCovariances();
 
 /// Operators
@@ -55,32 +57,25 @@ class ObsAuxCovariances : public util::Printable,
   /// return preconditioner
   ObsAuxPreconditioners_ preconditioner() const;
 
-  const eckit::LocalConfiguration & config() const {return conf_;}
   const ObsSpaces_ & obspaces() const {return odb_;}
 
 /// I/O and diagnostics
-  void write(const eckit::Configuration &) const;
+  void write() const;
 
  private:
   void print(std::ostream &) const;
-  std::vector<std::unique_ptr<ObsAuxCovariance_> > cov_;
+  std::vector<std::unique_ptr<ObsAuxCov_> > cov_;
   const ObsSpaces_ & odb_;
-  const eckit::LocalConfiguration conf_;
 };
 
 // =============================================================================
 
 template<typename OBS>
-ObsAuxCovariances<OBS>::ObsAuxCovariances(const ObsSpaces_ & odb,
-                                          const eckit::Configuration & conf)
-  : cov_(0), odb_(odb), conf_(conf)
-{
+ObsAuxCovariances<OBS>::ObsAuxCovariances(const ObsSpaces_ & odb) : cov_(0), odb_(odb) {
   Log::trace() << "ObsAuxCovariances<OBS>::ObsAuxCovariances starting" << std::endl;
-  std::vector<eckit::LocalConfiguration> obsconf = conf.getSubConfigurations();
-  for (std::size_t jobs = 0; jobs < obsconf.size(); ++jobs) {
-    eckit::LocalConfiguration obsauxconf = obsconf[jobs].getSubConfiguration("obs bias");
-    cov_.push_back(
-       std::unique_ptr<ObsAuxCovariance_>(new ObsAuxCovariance_(odb[jobs], obsauxconf)));
+  for (const std::shared_ptr<ObsSpace_> & obspace : odb) {
+    eckit::LocalConfiguration auxconf = obspace->obs_config().getSubConfiguration("obs bias");
+    cov_.push_back(std::unique_ptr<ObsAuxCov_>(new ObsAuxCov_(*obspace, auxconf)));
   }
   Log::trace() << "ObsAuxCovariances<OBS>::ObsAuxCovariances done" << std::endl;
 }
@@ -113,7 +108,7 @@ void ObsAuxCovariances<OBS>::linearize(const ObsAuxControls_ & xx,
 
 template<typename OBS>
 void ObsAuxCovariances<OBS>::multiply(const ObsAuxIncrements_ & dx1,
-                                       ObsAuxIncrements_ & dx2) const {
+                                      ObsAuxIncrements_ & dx2) const {
   Log::trace() << "ObsAuxCovariances<OBS>::multiply starting" << std::endl;
   ASSERT(dx1.size() == dx2.size() && cov_.size() == dx1.size());
   for (std::size_t jobs = 0; jobs < dx1.size(); ++jobs) {
@@ -126,7 +121,7 @@ void ObsAuxCovariances<OBS>::multiply(const ObsAuxIncrements_ & dx1,
 
 template<typename OBS>
 void ObsAuxCovariances<OBS>::inverseMultiply(const ObsAuxIncrements_ & dx1,
-                                              ObsAuxIncrements_ & dx2) const {
+                                             ObsAuxIncrements_ & dx2) const {
   Log::trace() << "ObsAuxCovariances<OBS>::inverseMultiply starting" << std::endl;
   ASSERT(dx1.size() == dx2.size() && cov_.size() == dx1.size());
   for (std::size_t jobs = 0; jobs < dx1.size(); ++jobs) {
@@ -151,24 +146,21 @@ void ObsAuxCovariances<OBS>::randomize(ObsAuxIncrements_ & dx) const {
 // -----------------------------------------------------------------------------
 template<typename OBS>
 ObsAuxPreconditioners<OBS> ObsAuxCovariances<OBS>::preconditioner() const {
-    Log::trace() << "ObsAuxCovariance<OBS>::preconditioner" << std::endl;
-    std::vector<ObsAuxPreconditioner<OBS>> Preconds;
-    for (std::size_t jobs = 0; jobs < cov_.size(); ++jobs) {
-      Preconds.push_back(cov_[jobs]->preconditioner());
-    }
-    return ObsAuxPreconditioners_ (std::move(Preconds));
+  Log::trace() << "ObsAuxCovariance<OBS>::preconditioner" << std::endl;
+  std::vector<ObsAuxPreconditioner<OBS>> Preconds;
+  for (std::size_t jobs = 0; jobs < cov_.size(); ++jobs) {
+    Preconds.push_back(cov_[jobs]->preconditioner());
+  }
+  return ObsAuxPreconditioners_ (std::move(Preconds));
 }
 
 // -----------------------------------------------------------------------------
 
 template<typename OBS>
-void ObsAuxCovariances<OBS>::write(const eckit::Configuration & conf) const {
+void ObsAuxCovariances<OBS>::write() const {
   Log::trace() << "ObsAuxCovariances<OBS>::write starting" << std::endl;
-  std::vector<eckit::LocalConfiguration> obsconfs = conf.getSubConfigurations("");
-  ASSERT(obsconfs.size() == cov_.size());
   for (std::size_t jobs = 0; jobs < cov_.size(); ++jobs) {
-    eckit::LocalConfiguration obsauxconf = obsconfs[jobs].getSubConfiguration("obs bias");
-    cov_[jobs]->write(obsauxconf);
+    cov_[jobs]->write();
   }
   Log::trace() << "ObsAuxCovariances<OBS>::write done" << std::endl;
 }

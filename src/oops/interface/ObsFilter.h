@@ -28,7 +28,7 @@ class ObsFilter : public util::Printable,
   typedef typename OBS::ObsFilter             ObsFilter_;
   typedef GeoVaLs<OBS>                        GeoVaLs_;
   typedef ObsDiagnostics<OBS>                 ObsDiags_;
-  typedef ObsSpace<OBS>                       ObsSpace_;
+  typedef interface::ObsSpace<OBS>            ObsSpace_;
   typedef ObsVector<OBS>                      ObsVector_;
   template <typename DATA> using ObsDataVec_ = ObsDataVector<OBS, DATA>;
 

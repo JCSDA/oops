@@ -15,6 +15,7 @@
 
 #include "oops/base/Locations.h"
 #include "oops/base/ObsOperatorBase.h"
+#include "oops/base/ObsSpace.h"
 #include "oops/base/ObsVector.h"
 #include "oops/interface/GeoVaLs.h"
 #include "oops/interface/LinearObsOperator.h"
@@ -22,7 +23,6 @@
 #include "oops/interface/ObsAuxIncrement.h"
 #include "oops/interface/ObsDiagnostics.h"
 #include "oops/interface/ObsOperator.h"
-#include "oops/interface/ObsSpace.h"
 #include "oops/util/Logger.h"
 #include "oops/util/ObjectCounter.h"
 #include "oops/util/Printable.h"

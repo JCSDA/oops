@@ -66,8 +66,10 @@ GetValuePosts<MODEL, OBS>::GetValuePosts(const eckit::Configuration & conf)
 template <typename MODEL, typename OBS>
 void GetValuePosts<MODEL, OBS>::append(GetValuePtr_ getval) {
   Log::trace() << "GetValuePosts::append start" << std::endl;
-  getvals_.push_back(getval);
-  geovars_ += getval->requiredVariables();
+  if (getval) {
+    getvals_.push_back(getval);
+    geovars_ += getval->requiredVariables();
+  }
   Log::trace() << "GetValuePosts::append done" << std::endl;
 }
 

@@ -24,7 +24,7 @@ namespace oops {
 
 // -----------------------------------------------------------------------------
 template <typename OBS, typename DATATYPE>
-ObsDataVector<OBS, DATATYPE>::ObsDataVector(const ObsSpace<OBS> & os,
+ObsDataVector<OBS, DATATYPE>::ObsDataVector(const interface::ObsSpace<OBS> & os,
                                             const ObsVariables & vars, const std::string name)
   : data_()
 {

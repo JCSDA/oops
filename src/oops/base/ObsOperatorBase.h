@@ -9,13 +9,13 @@
 #define OOPS_BASE_OBSOPERATORBASE_H_
 
 #include "oops/base/Locations.h"
+#include "oops/base/ObsSpace.h"
 #include "oops/base/ObsVector.h"
 #include "oops/interface/GeoVaLs.h"
 #include "oops/interface/LinearObsOperator.h"
 #include "oops/interface/ObsAuxControl.h"
 #include "oops/interface/ObsDataVector.h"
 #include "oops/interface/ObsDiagnostics.h"
-#include "oops/interface/ObsSpace.h"
 
 namespace oops {
 

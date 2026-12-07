@@ -30,11 +30,10 @@
 #include "oops/base/LinearModel.h"
 #include "oops/base/Model.h"
 #include "oops/base/ObsAuxControls.h"
+#include "oops/base/ObsAuxIncrements.h"
 #include "oops/base/ObsEnsemble.h"
 #include "oops/base/ObsErrors.h"
 #include "oops/base/Observations.h"
-#include "oops/base/Observers.h"
-#include "oops/base/ObserversTLAD.h"
 #include "oops/base/ObsLocalizations.h"
 #include "oops/base/ObsSpaces.h"
 #include "oops/base/State.h"
@@ -54,8 +53,6 @@ namespace oops {
 /// \brief Base class for local ensemble solvers
 template <typename MODEL, typename OBS>
 class LocalEnsembleSolver {
-  typedef Observers<MODEL, OBS>       Observers_;
-  typedef ObserversTLAD<MODEL, OBS>   ObserversTLAD_;
   typedef Departures<OBS>             Departures_;
   typedef DeparturesEnsemble<OBS>     DeparturesEnsemble_;
   typedef Geometry<MODEL>             Geometry_;
@@ -252,14 +249,14 @@ LocalEnsembleSolver<MODEL, OBS>::LocalEnsembleSolver(ObsSpaces_ & obspaces,
   Departures_ tmpDeps(this->obspaces_);
   // initialize Yb_ and obsloc_
   Yb_ = std::make_unique<DeparturesEnsemble_>(obspaces_, nens);
-  obsloc_ = std::make_unique<ObsLocalizations_>(observersconf_, obspaces_);
+  obsloc_ = std::make_unique<ObsLocalizations_>(obspaces_);
   for (size_t iens = 0; iens < Yb_->size(); ++iens) {
     tmpDeps = obsens[iens] - ybmean_;
     Yb_->setData(iens, tmpDeps);
   }
   Observations_ yobs(obspaces_, "ObsValue");
   omb_ = yobs - ybmean_;
-  R_.reset(new ObsErrors_(this->observersconf_, this->obspaces_));
+  R_.reset(new ObsErrors_(this->obspaces_));
   R_->read("EffectiveError0");
   invVarR_ = std::make_unique<Departures_>(R_->inverseVariance());
   // Also exclude any observations with missing departures/H(x) values

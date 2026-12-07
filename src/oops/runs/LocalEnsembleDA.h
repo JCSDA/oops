@@ -52,6 +52,7 @@ template <typename MODEL, typename OBS> class LocalEnsembleDA : public Applicati
   typedef IncrementSet<MODEL>              IncrementSet_;
   typedef LocalEnsembleSolver<MODEL, OBS>  LocalSolver_;
   typedef ObsDataVector<OBS, int>          ObsDataInt_;
+  typedef ObsSpace<OBS>                    ObsSpace_;
   typedef ObsSpaces<OBS>                   ObsSpaces_;
   typedef Observations<OBS>                Observations_;
   typedef Model<MODEL>                     Model_;
@@ -168,8 +169,8 @@ template <typename MODEL, typename OBS> class LocalEnsembleDA : public Applicati
       if (readHXFromDisk) {
         // Already-persisted QC from the iteration-0 observer (unaffected by this PR) stands in
         // for the freshly-computed QC flags used below.
-        for (size_t jj = 0; jj < obsdb.size(); ++jj) {
-          ObsDataInt_ flags(obsdb[jj], obsdb[jj].obsvariables());
+        for (const std::shared_ptr<ObsSpace_> & obspace : obsdb) {
+          ObsDataInt_ flags(*obspace, obspace->obsvariables());
           flags.read("EffectiveQC0");
           priorQcFlags.push_back(flags);
         }
@@ -352,8 +353,8 @@ template <typename MODEL, typename OBS> class LocalEnsembleDA : public Applicati
       // read back the background QC flags saved above (see comment there for why they were
       // saved to disk rather than simply kept around in memory)
       std::vector<ObsDataInt_> priorQcFlags;
-      for (size_t jj = 0; jj < obsdb.size(); ++jj) {
-        ObsDataInt_ flags(obsdb[jj], obsdb[jj].obsvariables());
+      for (const std::shared_ptr<ObsSpace_> & obspace : obsdb) {
+        ObsDataInt_ flags(*obspace, obspace->obsvariables());
         flags.read("PriorQcFlags");
         priorQcFlags.push_back(flags);
       }

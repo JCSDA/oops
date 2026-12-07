@@ -35,8 +35,8 @@ template <typename OBS>
 class GeoVaLs : public util::Printable,
                 private util::ObjectCounter<GeoVaLs<OBS> > {
   typedef typename OBS::GeoVaLs GeoVaLs_;
-  typedef ObsSpace<OBS>         ObsSpace_;
-  typedef Locations<OBS>        Locations_;
+  typedef interface::ObsSpace<OBS>  ObsSpace_;
+  typedef Locations<OBS>            Locations_;
 
   /// \brief A reference to a read-only vector-valued expression.
   ///

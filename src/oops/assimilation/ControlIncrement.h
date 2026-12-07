@@ -140,7 +140,7 @@ ControlIncrement<MODEL, OBS>::ControlIncrement(const JbTotal_ & jb)
   : increment_(jb.jbState().geometry(), jb.jbState().variables(), jb.jbState().times(),
                                                                   jb.jbState().comm()),
     modbias_(jb.jbModBias().geometry(), jb.jbModBias().config()),
-    obsbias_(jb.jbObsBias().obspaces(), jb.jbObsBias().config())
+    obsbias_(jb.jbObsBias().obspaces())
 {
   this->setObjectSize(this->serialSize()*sizeof(double));
   Log::trace() << "ControlIncrement:ControlIncrement created." << std::endl;

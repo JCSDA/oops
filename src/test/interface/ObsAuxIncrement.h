@@ -38,6 +38,7 @@ namespace test {
 
 template <typename OBS> class ObsAuxIncrementFixture : private boost::noncopyable {
   typedef ObsTestsFixture<OBS>  Test_;
+  typedef oops::ObsSpace<OBS>         ObsSpace_;
   typedef oops::ObsAuxCovariance<OBS> Covariance_;
 
  public:
@@ -50,10 +51,12 @@ template <typename OBS> class ObsAuxIncrementFixture : private boost::noncopyabl
   }
 
   ObsAuxIncrementFixture<OBS>() {
-    for (std::size_t jj = 0; jj < Test_::obspace().size(); ++jj) {
+    size_t jj = 0;
+    for (const std::shared_ptr<ObsSpace_> & obspace : Test_::obspace()) {
       eckit::LocalConfiguration biasconf = Test_::config(jj).getSubConfiguration("obs bias");
-      std::shared_ptr<Covariance_> tmp(new Covariance_(Test_::obspace()[jj], biasconf));
+      std::shared_ptr<Covariance_> tmp(new Covariance_(*obspace, biasconf));
       covar_.push_back(tmp);
+      ++jj;
     }
   }
 
@@ -66,13 +69,16 @@ template <typename OBS> class ObsAuxIncrementFixture : private boost::noncopyabl
 /// \brief test constructor and print method
 template <typename OBS> void testObsAuxIncrementConstructor() {
   typedef ObsTestsFixture<OBS>  Test_;
+  typedef oops::ObsSpace<OBS>           ObsSpace_;
   typedef oops::ObsAuxIncrement<OBS>    AuxIncr_;
 
-  for (std::size_t jj = 0; jj < Test_::obspace().size(); ++jj) {
+  size_t jj = 0;
+  for (const std::shared_ptr<ObsSpace_> & obspace : Test_::obspace()) {
     eckit::LocalConfiguration biasconf = Test_::config(jj).getSubConfiguration("obs bias");
-    AuxIncr_ dx(Test_::obspace()[jj], biasconf);
+    AuxIncr_ dx(*obspace, biasconf);
     oops::Log::info() << "Printing zero ObsAuxIncrement: " << dx << std::endl;
     EXPECT(dx.norm() == 0.0);
+    ++jj;
   }
 }
 
@@ -81,12 +87,14 @@ template <typename OBS> void testObsAuxIncrementConstructor() {
 /// and copy-operator.
 template <typename OBS> void testObsAuxIncrementCopyConstructor() {
   typedef ObsTestsFixture<OBS>        Test_;
+  typedef oops::ObsSpace<OBS>         ObsSpace_;
   typedef oops::ObsAuxIncrement<OBS>  AuxIncr_;
 
-  for (std::size_t jj = 0; jj < Test_::obspace().size(); ++jj) {
+  size_t jj = 0;
+  for (const std::shared_ptr<ObsSpace_> & obspace : Test_::obspace()) {
     if (Test_::config(jj).has("obs bias")) {
       eckit::LocalConfiguration biasconf = Test_::config(jj).getSubConfiguration("obs bias");
-      AuxIncr_ dx1(Test_::obspace()[jj], biasconf);
+      AuxIncr_ dx1(*obspace, biasconf);
       ObsAuxIncrementFixture<OBS>::covariance(jj).randomize(dx1);
       oops::Log::info() << "Printing random ObsAuxIncrement: " << dx1 << std::endl;
 
@@ -111,6 +119,7 @@ template <typename OBS> void testObsAuxIncrementCopyConstructor() {
       dx3 -= dx1;
       EXPECT(dx3.norm() == 0.0);
     }
+    ++jj;
   }
 }
 
@@ -118,15 +127,17 @@ template <typename OBS> void testObsAuxIncrementCopyConstructor() {
 
 template <typename OBS> void testObsAuxIncrementTriangle() {
   typedef ObsTestsFixture<OBS>  Test_;
+  typedef oops::ObsSpace<OBS>           ObsSpace_;
   typedef ObsAuxIncrementFixture<OBS>   AuxTest_;
   typedef oops::ObsAuxIncrement<OBS>    AuxIncr_;
 
-  for (std::size_t jj = 0; jj < Test_::obspace().size(); ++jj) {
+  size_t jj = 0;
+  for (const std::shared_ptr<ObsSpace_> & obspace : Test_::obspace()) {
     if (Test_::config(jj).has("obs bias")) {
       eckit::LocalConfiguration biasconf = Test_::config(jj).getSubConfiguration("obs bias");
-      AuxIncr_ dx1(Test_::obspace()[jj], biasconf);
+      AuxIncr_ dx1(*obspace, biasconf);
       AuxTest_::covariance(jj).randomize(dx1);
-      AuxIncr_ dx2(Test_::obspace()[jj], biasconf);
+      AuxIncr_ dx2(*obspace, biasconf);
       ObsAuxIncrementFixture<OBS>::covariance(jj).randomize(dx2);
 
 //    test triangle inequality
@@ -142,6 +153,7 @@ template <typename OBS> void testObsAuxIncrementTriangle() {
 
       EXPECT(dot3 <= dot1 + dot2);
     }
+    ++jj;
   }
 }
 
@@ -149,12 +161,14 @@ template <typename OBS> void testObsAuxIncrementTriangle() {
 
 template <typename OBS> void testObsAuxIncrementOpPlusEq() {
   typedef ObsTestsFixture<OBS>  Test_;
+  typedef oops::ObsSpace<OBS>           ObsSpace_;
   typedef ObsAuxIncrementFixture<OBS>   AuxTest_;
   typedef oops::ObsAuxIncrement<OBS>    AuxIncr_;
 
-  for (std::size_t jj = 0; jj < Test_::obspace().size(); ++jj) {
+  size_t jj = 0;
+  for (const std::shared_ptr<ObsSpace_> & obspace : Test_::obspace()) {
     eckit::LocalConfiguration biasconf = Test_::config(jj).getSubConfiguration("obs bias");
-    AuxIncr_ dx1(Test_::obspace()[jj], biasconf);
+    AuxIncr_ dx1(*obspace, biasconf);
     AuxTest_::covariance(jj).randomize(dx1);
     AuxIncr_ dx2(dx1);
 
@@ -164,6 +178,7 @@ template <typename OBS> void testObsAuxIncrementOpPlusEq() {
 
     dx2 -= dx1;
     EXPECT(dx2.norm() < 1e-8);
+    ++jj;
   }
 }
 
@@ -171,14 +186,16 @@ template <typename OBS> void testObsAuxIncrementOpPlusEq() {
 
 template <typename OBS> void testObsAuxIncrementDotProduct() {
   typedef ObsTestsFixture<OBS>  Test_;
+  typedef oops::ObsSpace<OBS>           ObsSpace_;
   typedef ObsAuxIncrementFixture<OBS>   AuxTest_;
   typedef oops::ObsAuxIncrement<OBS>    AuxIncr_;
 
-  for (std::size_t jj = 0; jj < Test_::obspace().size(); ++jj) {
+  size_t jj = 0;
+  for (const std::shared_ptr<ObsSpace_> & obspace : Test_::obspace()) {
     eckit::LocalConfiguration biasconf = Test_::config(jj).getSubConfiguration("obs bias");
-    AuxIncr_ dx1(Test_::obspace()[jj], biasconf);
+    AuxIncr_ dx1(*obspace, biasconf);
     AuxTest_::covariance(jj).randomize(dx1);
-    AuxIncr_ dx2(Test_::obspace()[jj], biasconf);
+    AuxIncr_ dx2(*obspace, biasconf);
     AuxTest_::covariance(jj).randomize(dx2);
 
 //  test symmetry of dot product
@@ -186,6 +203,7 @@ template <typename OBS> void testObsAuxIncrementDotProduct() {
     double zz2 = dot_product(dx2, dx1);
 
     EXPECT(zz1 == zz2);
+    ++jj;
   }
 }
 
@@ -193,18 +211,21 @@ template <typename OBS> void testObsAuxIncrementDotProduct() {
 
 template <typename OBS> void testObsAuxIncrementZero() {
   typedef ObsTestsFixture<OBS>  Test_;
+  typedef oops::ObsSpace<OBS>           ObsSpace_;
   typedef ObsAuxIncrementFixture<OBS>   AuxTest_;
   typedef oops::ObsAuxIncrement<OBS>    AuxIncr_;
 
-  for (std::size_t jj = 0; jj < Test_::obspace().size(); ++jj) {
+  size_t jj = 0;
+  for (const std::shared_ptr<ObsSpace_> & obspace : Test_::obspace()) {
     eckit::LocalConfiguration biasconf = Test_::config(jj).getSubConfiguration("obs bias");
-    AuxIncr_ dx(Test_::obspace()[jj], biasconf);
+    AuxIncr_ dx(*obspace, biasconf);
     AuxTest_::covariance(jj).randomize(dx);
     EXPECT(dx.norm() > 0.0);
 
 //  test zero
     dx->zero();
     EXPECT(dx.norm() == 0.0);
+    ++jj;
   }
 }
 
@@ -212,12 +233,14 @@ template <typename OBS> void testObsAuxIncrementZero() {
 
 template <typename OBS> void testObsAuxIncrementAxpy() {
   typedef ObsTestsFixture<OBS>  Test_;
+  typedef oops::ObsSpace<OBS>           ObsSpace_;
   typedef ObsAuxIncrementFixture<OBS>   AuxTest_;
   typedef oops::ObsAuxIncrement<OBS>    AuxIncr_;
 
-  for (std::size_t jj = 0; jj < Test_::obspace().size(); ++jj) {
+  size_t jj = 0;
+  for (const std::shared_ptr<ObsSpace_> & obspace : Test_::obspace()) {
     eckit::LocalConfiguration biasconf = Test_::config(jj).getSubConfiguration("obs bias");
-    AuxIncr_ dx1(Test_::obspace()[jj], biasconf);
+    AuxIncr_ dx1(*obspace, biasconf);
     AuxTest_::covariance(jj).randomize(dx1);
 
 //  test axpy
@@ -229,6 +252,7 @@ template <typename OBS> void testObsAuxIncrementAxpy() {
     dx2 -= dx1;
 
     EXPECT(dx2.norm() < 1e-8);
+    ++jj;
   }
 }
 
@@ -236,13 +260,15 @@ template <typename OBS> void testObsAuxIncrementAxpy() {
 
 template <typename OBS> void testObsAuxIncrementSerializeDeserialize() {
   typedef ObsTestsFixture<OBS>  Test_;
+  typedef oops::ObsSpace<OBS>           ObsSpace_;
   typedef ObsAuxIncrementFixture<OBS>   AuxTest_;
   typedef oops::ObsAuxIncrement<OBS>    AuxIncr_;
 
-  for (std::size_t jj = 0; jj < Test_::obspace().size(); ++jj) {
+  size_t jj = 0;
+  for (const std::shared_ptr<ObsSpace_> & obspace : Test_::obspace()) {
     eckit::LocalConfiguration biasconf = Test_::config(jj).getSubConfiguration("obs bias");
-    AuxIncr_ dx1(Test_::obspace()[jj], biasconf);
-    AuxIncr_ dx2(Test_::obspace()[jj], biasconf);
+    AuxIncr_ dx1(*obspace, biasconf);
+    AuxIncr_ dx2(*obspace, biasconf);
     dx2.zero();
 
     AuxTest_::covariance(jj).randomize(dx1);
@@ -266,6 +292,7 @@ template <typename OBS> void testObsAuxIncrementSerializeDeserialize() {
 
     dx2 -= dx1;
     EXPECT(dx2.norm() == 0.0);
+    ++jj;
   }
 }
 
