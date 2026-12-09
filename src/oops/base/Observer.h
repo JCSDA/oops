@@ -137,6 +137,13 @@ Observer<MODEL, OBS>::initialize(const Geometry_ & geom, ObsAuxCtrl_ & biascoeff
   biascoeff_ = &biascoeff;
   Rmat_ = &R;
 
+  if (conf.has("initial obs error group")) {
+    obserrfilter_.read(conf.getString("initial obs error group"));
+  }
+  if (conf.has("initial qc group")) {
+    qcflags_.read(conf.getString("initial qc group"));
+  }
+
   // Set up QC filter and run preprocess
   const int iterfilt = iterconf_->getInt("iteration", 0);
   filter_.reset(new ObsFilter_(obspace_, filterConf_, qcflags_, obserrfilter_, iterfilt));

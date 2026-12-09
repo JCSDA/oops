@@ -152,6 +152,10 @@ void LinearEnsembleObservers<MODEL, OBS>::computeHofX(const StateSet_ & ens_xx,
   config.set("save obs errors", true);
   config.set("save obs bias", true);
   config.set("iteration", std::to_string(iteration));
+  if (iteration > 0) {
+    config.set("initial obs error group", "EffectiveError0");
+    config.set("initial qc group", "EffectiveQC0");
+  }
 
   // run the model forecast on the ensemble mean and linearize the observer about this trajectory.
   // save obs errors and qc flags for H(mean(Xb)). The linear observer must be set up (and its

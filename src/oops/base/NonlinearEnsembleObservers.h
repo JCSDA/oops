@@ -96,6 +96,10 @@ void NonlinearEnsembleObservers<MODEL, OBS>::computeHofX(const StateSet_ & ens_x
   config.set("save obs errors", true);
   config.set("save obs bias", true);
   config.set("iteration", std::to_string(iteration));
+  if (iteration > 0) {
+    config.set("initial obs error group", "EffectiveError0");
+    config.set("initial qc group", "EffectiveQC0");
+  }
 
   this->computeHofX4D(config, xxmean, y_mean_xb, flength, default_tstep, obsaux0, moderr0,
                       *this->R_, this->qcflags_);
