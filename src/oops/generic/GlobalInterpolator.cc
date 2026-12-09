@@ -22,136 +22,8 @@
 #include "oops/generic/AtlasInterpolator.h"
 #include "oops/generic/ProximitySearch.h"
 #include "oops/generic/UnstructuredInterpolator.h"
+#include "oops/mpi/Redistribute.h"
 #include "oops/util/Logger.h"
-
-namespace {
-  template<typename T>
-  std::vector<T> flatten(const std::vector<std::vector<T>>& v) {
-    size_t size = 0;
-    for (const auto& inner : v) {
-      size += inner.size();
-    }
-    std::vector<T> flat(size);
-    size_t start = 0;
-    for (auto const & inner : v) {
-      std::copy(inner.begin(), inner.end(), flat.begin() + start);
-      start += inner.size();
-    }
-    return flat;
-  }
-
-  template<typename T, typename IndexTy>
-  std::vector<std::vector<T>> expand(const std::vector<T>& v, const std::vector<IndexTy>& sizes) {
-    std::vector<std::vector<T>> expanded;
-    expanded.reserve(sizes.size());
-    IndexTy start = 0;
-    for (const auto size : sizes) {
-      expanded.emplace_back(v.begin() + start, v.begin() + start + size);
-      start += size;
-    }
-    return expanded;
-  }
-
-  template<typename T>
-  std::vector<T> scale(const std::vector<T>& v, T scale) {
-    std::vector<T> scaled(v.size());
-    std::transform(v.begin(), v.end(), scaled.begin(),
-      [scale](const auto& x) { return x * scale; });
-    return scaled;
-  }
-
-  std::vector<int> displsFromCounts(const std::vector<int>& counts) {
-    std::vector<int> displs(counts.size());
-    displs[0] = 0;
-    std::partial_sum(counts.begin(), counts.end() - 1, displs.begin() + 1);
-    return displs;
-  }
-
-  template<typename T>
-  bool hasGivenSizes(const std::vector<std::vector<T>>& v, std::vector<int> test) {
-    ASSERT(v.size() == test.size());
-    auto testit = test.cbegin();
-    return std::all_of(v.begin(), v.end(), [&testit](const auto& inner) {
-        const auto is_same_size = inner.size() == static_cast<size_t>(*testit);
-        ++testit;
-        return is_same_size;
-      });
-  }
-
-  template<typename T>
-  std::vector<std::vector<T>> redistribute(
-      const eckit::mpi::Comm& comm,
-      const std::vector<std::vector<T>>& senddata,
-      const std::vector<int>& sendcounts,
-      const std::vector<int>& recvcounts,
-      const int vec)
-  {
-    ASSERT(comm.size() == senddata.size() &&
-           senddata.size() == sendcounts.size() &&
-           sendcounts.size() == recvcounts.size());
-
-    const auto sendcounts_v = scale(sendcounts, static_cast<int>(vec));
-    ASSERT(hasGivenSizes(senddata, sendcounts_v));
-    const auto recvcounts_v = scale(recvcounts, static_cast<int>(vec));
-    const auto senddispls_v = displsFromCounts(sendcounts_v);
-    const auto recvdispls_v = displsFromCounts(recvcounts_v);
-    const auto recvcnt_v = recvdispls_v.back() + recvcounts_v.back();
-
-    const auto sendbuf = flatten(senddata);
-    std::vector<T> recvbuf(recvcnt_v);
-
-    comm.allToAllv(sendbuf.data(), sendcounts_v.data(), senddispls_v.data(),
-                   recvbuf.data(), recvcounts_v.data(), recvdispls_v.data());
-
-    const auto recvdata = expand(recvbuf, recvcounts_v);
-    return recvdata;
-  }
-
-  template<typename T>
-  std::vector<std::vector<T>> redistributeSparse(
-      const eckit::mpi::Comm& comm,
-      const std::vector<std::vector<T>>& senddata,
-      const std::vector<int>& sendcounts,
-      const std::vector<int>& recvcounts,
-      const int vec)
-  {
-    ASSERT(comm.size() == senddata.size() &&
-           senddata.size() == sendcounts.size() &&
-           sendcounts.size() == recvcounts.size());
-
-    const int nranks = static_cast<int>(comm.size());
-    const auto sendcounts_v = scale(sendcounts, static_cast<int>(vec));
-    ASSERT(hasGivenSizes(senddata, sendcounts_v));
-    const auto recvcounts_v = scale(recvcounts, static_cast<int>(vec));
-
-    // Allocate receive buffers and post non-blocking receives
-    std::vector<std::vector<T>> recvbufs(nranks);
-    std::vector<eckit::mpi::Request> recvreqs;
-    for (int src = 0; src < nranks; ++src) {
-      if (recvcounts_v[src] > 0) {
-        recvbufs[src].resize(recvcounts_v[src]);
-        recvreqs.push_back(comm.iReceive(recvbufs[src].data(), recvcounts_v[src], src, 0));
-      }
-    }
-
-    // Flatten send data and post non-blocking sends
-    std::vector<eckit::mpi::Request> sendreqs;
-    for (int dest = 0; dest < nranks; ++dest) {
-      if (sendcounts_v[dest] > 0) {
-        // senddata[dest] must not be destroyed until corresponding wait,
-        // but that is ensured by the structure of the code that calls wait
-        // just a few lines below.
-        sendreqs.push_back(comm.iSend(senddata[dest].data(), sendcounts_v[dest], dest, 0));
-      }
-    }
-
-    comm.waitAll(recvreqs);
-    comm.waitAll(sendreqs);
-
-    return recvbufs;
-  }
-}  // namespace
-
 
 namespace oops {
 
@@ -208,16 +80,12 @@ GlobalInterpolator::GlobalInterpolator(
     mylocal_counts_[i] = mylocs_latlon_by_task[i].size() / 2;
   }
 
-  // Compute the global fraction of empty (sender, receiver) pairs to decide comm strategy
-  size_t local_empty = static_cast<size_t>(
-      std::count(mytarget_counts_.begin(), mytarget_counts_.end(), 0));
-  comm_.allReduceInPlace(local_empty, eckit::mpi::sum());
-  const double empty_fraction = static_cast<double>(local_empty)
-                              / static_cast<double>(ntasks * ntasks);
   // The default value used below is arbitrary and could be updated as performance
   // knowledge is gained. Ideally the user should not have to control this knob.
   const double sparse_threshold = config.getDouble("sparse communication threshold", 0.5);
-  use_sparse_comms_ = (empty_fraction >= sparse_threshold);
+
+  // Compute the global fraction of empty (sender, receiver) pairs to decide comm strategy
+  use_sparse_comms_ = (mpi::sparsity(comm_, mytarget_counts_) >=  sparse_threshold);
 
   interp_.resize(ntasks);
   for (size_t jtask = 0; jtask < ntasks; ++jtask) {
@@ -283,9 +151,8 @@ void GlobalInterpolator::apply(const atlas::FieldSet & source,
   }
 
   // Gather results across MPI ranks
-  const auto mytarget_interp = use_sparse_comms_
-      ? redistributeSparse(comm_, mylocal_interp, mylocal_counts_, mytarget_counts_, nvars)
-      : redistribute(comm_, mylocal_interp, mylocal_counts_, mytarget_counts_, nvars);
+  const auto mytarget_interp = mpi::redistribute(comm_, mylocal_interp, mylocal_counts_,
+    mytarget_counts_, nvars, use_sparse_comms_);
 
   // Copy data from vector<double> to atlas::FieldSet
   for (size_t jtask = 0; jtask < ntasks; ++jtask) {
@@ -347,9 +214,8 @@ void GlobalInterpolator::applyAD(atlas::FieldSet & source,
   }
 
   // (Adjoint of) Gather results across MPI ranks
-  const auto mylocal_interp = use_sparse_comms_
-      ? redistributeSparse(comm_, mytarget_interp, mytarget_counts_, mylocal_counts_, nvars)
-      : redistribute(comm_, mytarget_interp, mytarget_counts_, mylocal_counts_, nvars);
+  const auto mylocal_interp = mpi::redistribute(comm_, mytarget_interp, mytarget_counts_,
+    mylocal_counts_, nvars, use_sparse_comms_);
 
   // (Adjoint of) Interpolate
   for (size_t jtask = 0; jtask < ntasks; ++jtask) {

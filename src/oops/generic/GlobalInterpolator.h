@@ -16,7 +16,6 @@
 #include "eckit/config/Configuration.h"
 
 #include "oops/atlas/Interpolator.h"
-#include "oops/mpi/mpi.h"
 #include "oops/util/Printable.h"
 
 

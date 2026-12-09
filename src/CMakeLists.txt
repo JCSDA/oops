@@ -340,6 +340,8 @@ list(
   oops/mpi/ColorInfo.h
   oops/mpi/mpi.cc
   oops/mpi/mpi.h
+  oops/mpi/Redistribute.cc
+  oops/mpi/Redistribute.h
   oops/mpi/Scope.cc
   oops/mpi/Scope.h
 
