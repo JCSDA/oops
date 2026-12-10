@@ -80,13 +80,38 @@ EnsembleCovariance<MODEL>::EnsembleCovariance(const Geometry_ & resol, const Var
   util::Timer timer("oops::Covariance", "EnsembleCovariance");
   size_t init = eckit::system::ResourceUsage().maxResidentSetSize();
 
-  // Create ensemble
-  StateSet<MODEL> tmp(resol, conf, xb.commTime());
-  if (tmp.ens_size() < 2) {
+  // Create ensemble. By default, preserve the existing behavior and read states directly on
+  // the covariance geometry. If an optional model-native ensemble geometry is provided,
+  // read the full ensemble on that geometry and use the existing StateSet resolution-change
+  // constructor to convert every member to the covariance geometry.
+  std::unique_ptr<StateSet<MODEL>> tmp;
+  if (conf.has("ensemble geometry")) {
+    Log::info() << "EnsembleCovariance: reading ensemble on native geometry and converting "
+                << "to covariance geometry" << std::endl;
+
+    const eckit::LocalConfiguration ensembleGeometryConf(conf, "ensemble geometry");
+    const Geometry_ ensembleGeometry(ensembleGeometryConf, resol.getComm(), resol.timeComm());
+
+    std::unique_ptr<StateSet<MODEL>> tmpNative =
+      std::make_unique<StateSet<MODEL>>(ensembleGeometry, conf, xb.commTime());
+    if (tmpNative->ens_size() < 2) {
+      throw eckit::BadParameter("Not enough ensemble members provided for ensemble "
+                                "covariances (at least 2 required)", Here());
+    }
+
+    tmp = std::make_unique<StateSet<MODEL>>(resol, *tmpNative);
+
+    tmpNative.reset();
+
+  } else {
+    tmp = std::make_unique<StateSet<MODEL>>(resol, conf, xb.commTime());
+  }
+
+  if (tmp->ens_size() < 2) {
     throw eckit::BadParameter("Not enough ensemble members provided for ensemble "
                               "covariances (at least 2 required)", Here());
   }
-  ens_.reset(new IncrementSet<MODEL>(resol, vars, tmp, true));
+  ens_.reset(new IncrementSet<MODEL>(resol, vars, *tmp, true));
   *ens_ -= ens_->ens_mean();
 
   // Setup ensemble transform
