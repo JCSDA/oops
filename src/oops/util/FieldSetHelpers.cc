@@ -982,29 +982,7 @@ void readFieldSet(const eckit::mpi::Comm & comm,
   const bool checkDims = config.getBool("check dimensions", true);
 
   // Build filepath
-  std::string filepath = config.getString("filepath");
-  if (config.has("member")) {
-    std::ostringstream out;
-    out << std::setfill('0') << std::setw(6) << config.getInt("member");
-    filepath.append("_");
-    filepath.append(out.str());
-  }
-  if (oneFilePerTask) {
-    size_t zpad = 6;
-    std::string commSize = std::to_string(comm.size());
-    commSize = std::string(zpad - std::min(zpad, commSize.length()), '0') + commSize;
-    std::string commRank = std::to_string(comm.rank()+1);
-    commRank = std::string(zpad - std::min(zpad, commRank.length()), '0') + commRank;
-    filepath.append("_");
-    filepath.append(commSize);
-    filepath.append("-");
-    filepath.append(commRank);
-  }
-
-  // NetCDF file path
-  std::string ncfilepath = filepath;
-  ncfilepath.append(".");
-  ncfilepath.append(config.getString("netcdf extension", "nc"));
+  const std::string filepath = util::ncFilePath(config, comm);
 
   // Clear local fieldset
   fset.clear();
@@ -1012,18 +990,18 @@ void readFieldSet(const eckit::mpi::Comm & comm,
   // Special case: FieldSet composed of rank 3 Fields
   // Currently supported only when reading one file per task
   int tempretval, tempncid;
-  if ((tempretval = nc_open(ncfilepath.c_str(), NC_NOWRITE, &tempncid))) {
-    ERR(tempretval, ncfilepath);
+  if ((tempretval = nc_open(filepath.c_str(), NC_NOWRITE, &tempncid))) {
+    ERR(tempretval, filepath);
   }
   tempretval = nc_inq_att(tempncid, NC_GLOBAL, "rank 3 Fields", NULL, NULL);
   if (tempretval == NC_NOERR) {  // i.e. if flag exists
-    if ((tempretval = nc_close(tempncid))) ERR(tempretval, ncfilepath);
+    if ((tempretval = nc_close(tempncid))) ERR(tempretval, filepath);
     ASSERT(oneFilePerTask);
-    readRank3FieldSet(fspace, variableSizes, vars, fset, ncfilepath, checkDims);
+    readRank3FieldSet(fspace, variableSizes, vars, fset, filepath, checkDims);
     fset.set_dirty();  // code is too complicated, mark dirty to be safe
     return;
   }
-  if ((tempretval = nc_close(tempncid))) ERR(tempretval, ncfilepath);
+  if ((tempretval = nc_close(tempncid))) ERR(tempretval, filepath);
 
   // Create local fieldset
   for (size_t jvar = 0; jvar < vars.size(); ++jvar) {
@@ -1044,10 +1022,10 @@ void readFieldSet(const eckit::mpi::Comm & comm,
 
   if (oneFilePerTask) {
     // Case 1: one file per MPI task
-    oops::Log::info() << "Info     : Reading file: " << ncfilepath << std::endl;
+    oops::Log::info() << "Info     : Reading file: " << filepath << std::endl;
 
     // Open NetCDF file
-    if ((retval = nc_open(ncfilepath.c_str(), NC_NOWRITE, &ncid))) ERR(retval, ncfilepath);
+    if ((retval = nc_open(filepath.c_str(), NC_NOWRITE, &ncid))) ERR(retval, filepath);
 
     // Get variables
     for (size_t jvar = 0; jvar < vars.size(); ++jvar) {
@@ -1090,7 +1068,7 @@ void readFieldSet(const eckit::mpi::Comm & comm,
     }
 
     // Close file
-    if ((retval = nc_close(ncid))) ERR(retval, ncfilepath);
+    if ((retval = nc_close(ncid))) ERR(retval, filepath);
   } else {
     // Case 2: one file for all MPI tasks
 
@@ -1119,10 +1097,10 @@ void readFieldSet(const eckit::mpi::Comm & comm,
         // Get latitude direction in file
         const bool latSouthToNorth = config.getBool("latitude south to north", true);
 
-        oops::Log::info() << "Info     : Reading file: " << ncfilepath << std::endl;
+        oops::Log::info() << "Info     : Reading file: " << filepath << std::endl;
 
         // Open NetCDF file
-        if ((retval = nc_open(ncfilepath.c_str(), NC_NOWRITE, &ncid))) ERR(retval, ncfilepath);
+        if ((retval = nc_open(filepath.c_str(), NC_NOWRITE, &ncid))) ERR(retval, filepath);
 
         for (size_t jvar = 0; jvar < vars.size(); ++jvar) {
           if (checkDims) {
@@ -1157,7 +1135,7 @@ void readFieldSet(const eckit::mpi::Comm & comm,
         }
 
         // Close file
-        if ((retval = nc_close(ncid))) ERR(retval, ncfilepath);
+        if ((retval = nc_close(ncid))) ERR(retval, filepath);
       }
     } else if (fspace.type() == "NodeColumns") {
       // NodeColumns
@@ -1167,10 +1145,10 @@ void readFieldSet(const eckit::mpi::Comm & comm,
       const atlas::idx_t nb_nodes = fs.nb_nodes_global();
 
       if (comm.rank() == 0) {
-        oops::Log::info() << "Info     : Reading file: " << ncfilepath << std::endl;
+        oops::Log::info() << "Info     : Reading file: " << filepath << std::endl;
 
         // Open NetCDF file
-        if ((retval = nc_open(ncfilepath.c_str(), NC_NOWRITE, &ncid))) ERR(retval, ncfilepath);
+        if ((retval = nc_open(filepath.c_str(), NC_NOWRITE, &ncid))) ERR(retval, filepath);
 
         for (size_t jvar = 0; jvar < vars.size(); ++jvar) {
           if (checkDims) {
@@ -1201,7 +1179,7 @@ void readFieldSet(const eckit::mpi::Comm & comm,
         }
 
         // Close file
-        if ((retval = nc_close(ncid))) ERR(retval, ncfilepath);
+        if ((retval = nc_close(ncid))) ERR(retval, filepath);
       }
     } else {
       throw eckit::Exception(fspace.type() + " function space not supported yet", Here());
@@ -1307,29 +1285,7 @@ void writeFieldSet(const eckit::mpi::Comm & comm,
   ASSERT(oneFilePerTask || (fspace.type() != "PointCloud"));
 
   // Build filepath
-  std::string filepath = config.getString("filepath");
-  if (config.has("member")) {
-    std::ostringstream out;
-    out << std::setfill('0') << std::setw(6) << config.getInt("member");
-    filepath.append("_");
-    filepath.append(out.str());
-  }
-  if (oneFilePerTask) {
-    size_t zpad = 6;
-    std::string commSize = std::to_string(comm.size());
-    commSize = std::string(zpad - std::min(zpad, commSize.length()), '0') + commSize;
-    std::string commRank = std::to_string(comm.rank()+1);
-    commRank = std::string(zpad - std::min(zpad, commRank.length()), '0') + commRank;
-    filepath.append("_");
-    filepath.append(commSize);
-    filepath.append("-");
-    filepath.append(commRank);
-  }
-
-  // NetCDF file path
-  std::string ncfilepath = filepath;
-  ncfilepath.append(".");
-  ncfilepath.append(config.getString("netcdf extension", "nc"));
+  const std::string filepath = util::ncFilePath(config, comm);
 
   // Missing value
   const double msvalr = util::missingValue<double>();
@@ -1338,7 +1294,7 @@ void writeFieldSet(const eckit::mpi::Comm & comm,
   // Currently supported only when writing one file per task
   if (fset.field(vars[0]).rank() == 3) {
     ASSERT(oneFilePerTask);
-    writeRank3FieldSet(fset, vars, fspace, ncfilepath, msvalr);
+    writeRank3FieldSet(fset, vars, fspace, filepath, msvalr);
     return;
   }
 
@@ -1350,7 +1306,7 @@ void writeFieldSet(const eckit::mpi::Comm & comm,
   if (oneFilePerTask) {
     // Case 1: one file per MPI task
 
-    oops::Log::info() << "Info     : Writing file: " << ncfilepath << std::endl;
+    oops::Log::info() << "Info     : Writing file: " << filepath << std::endl;
 
     // Get number of nodes
     size_t nb_nodes = 0;
@@ -1362,8 +1318,8 @@ void writeFieldSet(const eckit::mpi::Comm & comm,
     // Definition mode
 
     // Create NetCDF file
-    if ((retval = nc_create(ncfilepath.c_str(),
-                            NC_64BIT_OFFSET | NC_CLOBBER, &ncid))) ERR(retval, ncfilepath);
+    if ((retval = nc_create(filepath.c_str(),
+                            NC_64BIT_OFFSET | NC_CLOBBER, &ncid))) ERR(retval, filepath);
 
     // Create horizontal dimension
     if ((retval = nc_def_dim(ncid, "nb_nodes", nb_nodes, &nb_nodes_id))) ERR(retval, "nb_nodes");
@@ -1399,7 +1355,7 @@ void writeFieldSet(const eckit::mpi::Comm & comm,
     }
 
     // End definition mode
-    if ((retval = nc_enddef(ncid))) ERR(retval, ncfilepath);
+    if ((retval = nc_enddef(ncid))) ERR(retval, filepath);
 
     // Data mode
 
@@ -1439,7 +1395,7 @@ void writeFieldSet(const eckit::mpi::Comm & comm,
     }
 
     // Close file
-    if ((retval = nc_close(ncid))) ERR(retval, ncfilepath);
+    if ((retval = nc_close(ncid))) ERR(retval, filepath);
   } else {
     // Case 2: one file for all MPI tasks
 
@@ -1482,7 +1438,7 @@ void writeFieldSet(const eckit::mpi::Comm & comm,
       fs.gather(localData, globalData);
 
       if (comm.rank() == 0) {
-        oops::Log::info() << "Info     : Writing file: " << ncfilepath << std::endl;
+        oops::Log::info() << "Info     : Writing file: " << filepath << std::endl;
 
         // Get grid
         atlas::StructuredGrid grid = fs.grid();
@@ -1497,8 +1453,8 @@ void writeFieldSet(const eckit::mpi::Comm & comm,
         // Definition mode
 
         // Create NetCDF file
-        if ((retval = nc_create(ncfilepath.c_str(),
-                                NC_64BIT_OFFSET | NC_CLOBBER, &ncid))) ERR(retval, ncfilepath);
+        if ((retval = nc_create(filepath.c_str(),
+                                NC_64BIT_OFFSET | NC_CLOBBER, &ncid))) ERR(retval, filepath);
 
         // Create dimensions
         if ((retval = nc_def_dim(ncid, "nx", nx, &nx_id))) ERR(retval, "nx");
@@ -1545,7 +1501,7 @@ void writeFieldSet(const eckit::mpi::Comm & comm,
         }
 
         // End definition mode
-        if ((retval = nc_enddef(ncid))) ERR(retval, ncfilepath);
+        if ((retval = nc_enddef(ncid))) ERR(retval, filepath);
 
         // Data mode
 
@@ -1593,7 +1549,7 @@ void writeFieldSet(const eckit::mpi::Comm & comm,
         }
 
         // Close file
-        if ((retval = nc_close(ncid))) ERR(retval, ncfilepath);
+        if ((retval = nc_close(ncid))) ERR(retval, filepath);
       }
     } else if (fspace.type() == "NodeColumns") {
       // NodeColumns
@@ -1603,7 +1559,7 @@ void writeFieldSet(const eckit::mpi::Comm & comm,
       fs.gather(localData, globalData);
 
       if (comm.rank() == 0) {
-        oops::Log::info() << "Info     : Writing file: " << ncfilepath << std::endl;
+        oops::Log::info() << "Info     : Writing file: " << filepath << std::endl;
 
         // Get global number of nodes
         atlas::idx_t nb_nodes = fs.nb_nodes_global();
@@ -1611,8 +1567,8 @@ void writeFieldSet(const eckit::mpi::Comm & comm,
         // Definition mode
 
         // Create NetCDF file
-        if ((retval = nc_create(ncfilepath.c_str(),
-                                NC_64BIT_OFFSET | NC_CLOBBER, &ncid))) ERR(retval, ncfilepath);
+        if ((retval = nc_create(filepath.c_str(),
+                                NC_64BIT_OFFSET | NC_CLOBBER, &ncid))) ERR(retval, filepath);
 
         // Create dimensions
         if ((retval = nc_def_dim(ncid, "nb_nodes", nb_nodes, &nb_nodes_id))) {
@@ -1652,7 +1608,7 @@ void writeFieldSet(const eckit::mpi::Comm & comm,
         }
 
         // End definition mode
-        if ((retval = nc_enddef(ncid))) ERR(retval, ncfilepath);
+        if ((retval = nc_enddef(ncid))) ERR(retval, filepath);
 
         // Data mode
 
@@ -1687,7 +1643,7 @@ void writeFieldSet(const eckit::mpi::Comm & comm,
         }
 
         // Close file
-        if ((retval = nc_close(ncid))) ERR(retval, ncfilepath);
+        if ((retval = nc_close(ncid))) ERR(retval, filepath);
       }
     } else {
       throw eckit::Exception(fspace.type() + " function space not supported yet", Here());
@@ -1883,6 +1839,7 @@ std::vector<double> fieldSetToBuffer(const atlas::FieldSet & fields) {
 }
 
 // -----------------------------------------------------------------------------
+
 void fieldSetFromBuffer(atlas::FieldSet & fields, const std::vector<double> & buf) {
   size_t index = 0;
   for (auto & field : fields) {
@@ -1893,6 +1850,72 @@ void fieldSetFromBuffer(atlas::FieldSet & fields, const std::vector<double> & bu
       }
     }
   }
+}
+
+// -----------------------------------------------------------------------------
+
+std::string ncFilePath(const eckit::Configuration & config,
+                       const eckit::mpi::Comm & comm) {
+  // Get base file path
+  std::string filepath;
+  if (config.has("filepath")) {
+    filepath = config.getString("filepath");
+  } else if (config.has("base filepath")) {
+    filepath = config.getString("base filepath");
+  } else if (config.has("filename")) {
+    filepath = config.getString("filename");
+  } else {
+    throw eckit::Exception("missing filepath, base filepath or filename key", Here());
+  }
+
+  // Check if the ".nc" extension is present in filepath
+  bool hasExtension = false;
+  if (filepath.size() > 3) {
+    hasExtension = (filepath.substr(filepath.size() - 3) == ".nc");
+  }
+
+  // Remove ".nc" extension from filepath if it is present
+  if (hasExtension) {
+    filepath = filepath.substr(0, filepath.length() - 3);
+  }
+
+  if (config.has("member")) {
+    // Append suffix for ensemble members
+    std::ostringstream out;
+    out << std::setfill('0') << std::setw(6) << config.getInt("member");
+    filepath.append("_");
+    filepath.append(out.str());
+  }
+
+  if (config.getBool("one file per task", false)) {
+    // Append MPI size and rank if one file is read/written per MPI task
+    size_t zpad = 6;
+    std::string commSize = std::to_string(comm.size());
+    commSize = std::string(zpad - std::min(zpad, commSize.length()), '0') + commSize;
+    std::string commRank = std::to_string(comm.rank()+1);
+    commRank = std::string(zpad - std::min(zpad, commRank.length()), '0') + commRank;
+    filepath.append("_");
+    filepath.append(commSize);
+    filepath.append("-");
+    filepath.append(commRank);
+  }
+
+  if (config.has("suffix")) {
+    // Append explicit suffix
+    filepath.append(config.getString("suffix"));
+  }
+
+  if (hasExtension) {
+    // Reset initial extension
+    filepath.append(".nc");
+  } else {
+    // Append NetCDF extension
+    filepath.append(".");
+    filepath.append(config.getString("netcdf extension", "nc"));
+  }
+
+  // Return NetCDF file path
+  return filepath;
 }
 
 // -----------------------------------------------------------------------------

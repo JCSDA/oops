@@ -31,11 +31,11 @@ class ParallelFieldSetIO {
                                 const std::string&,  // TODO(tom-j-h): remove after have Atlas #264
                                 const Mode mode = Mode::ReadWrite);
 
-    void write(const atlas::FieldSet&, const std::string&) const;
-    void write(const atlas::Field&, const std::string&) const;
+    void write(const atlas::FieldSet&, const eckit::LocalConfiguration&) const;
+    void write(const atlas::Field&, const eckit::LocalConfiguration&) const;
 
-    void read(atlas::FieldSet&, const std::string&) const;
-    void read(atlas::Field&, const std::string&) const;
+    void read(atlas::FieldSet&, const eckit::LocalConfiguration&) const;
+    void read(atlas::Field&, const eckit::LocalConfiguration&) const;
 
  private:
     atlas::FunctionSpace setupFunctionSpace(const atlas::FunctionSpace&, const std::string&) const;

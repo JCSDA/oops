@@ -16,6 +16,7 @@
 #include "atlas/meshgenerator/MeshGenerator.h"
 #include "eckit/exception/Exceptions.h"
 
+#include "oops/util/FieldSetHelpers.h"
 #include "oops/util/FunctionSpaceHelpers.h"
 #include "oops/util/Timer.h"
 
@@ -141,7 +142,8 @@ void ParallelFieldSetIO::readFieldByTypeAndRank(atlas::Field& field,
 
 // -------------------------------------------------------------------------------------------------
 
-void ParallelFieldSetIO::write(const atlas::FieldSet& source, const std::string& ncfilepath) const {
+void ParallelFieldSetIO::write(const atlas::FieldSet& source,
+                               const eckit::LocalConfiguration& config) const {
     ASSERT_MSG(redistributeWrite_,
                "util::ParallelFieldSetIO::write: redistributeWrite_ not initialised");
     util::Timer timer(classname(), "write");
@@ -203,6 +205,9 @@ void ParallelFieldSetIO::write(const atlas::FieldSet& source, const std::string&
     dimNames.insert(dimNames.end(), r2DimNames.begin(), r2DimNames.end());
     dimNames.insert(dimNames.end(), r3DimNames.begin(), r3DimNames.end());
 
+    // Build filepath
+    const std::string filepath = util::ncFilePath(config);
+
     // Write header
     std::vector<oops::Variable> variablesVec;
     variablesVec.reserve(output.size());
@@ -229,12 +234,12 @@ void ParallelFieldSetIO::write(const atlas::FieldSet& source, const std::string&
     const auto variables = oops::Variables(variablesVec);
     std::vector<int> netcdfGeneralIDs, netcdfDimIDs, netcdfVarIDs;
     std::vector<std::vector<int>> netcdfDimVarIDs;
-    const eckit::LocalConfiguration config;
+    const eckit::LocalConfiguration emptyConfig;
     oops::Log::info() << "util::ParallelFieldSetIO::write: writing file "
-                      << ncfilepath << std::endl;
-    atlasArrayWriteHeader(ncfilepath, dimNames, dimSizes, variables, dimNamesForEveryVar,
-                          config, netcdfGeneralIDs, netcdfDimIDs, netcdfVarIDs, netcdfDimVarIDs,
-                          true);
+                      << filepath << std::endl;
+    atlasArrayWriteHeader(filepath, dimNames, dimSizes, variables, dimNamesForEveryVar,
+                          emptyConfig, netcdfGeneralIDs, netcdfDimIDs, netcdfVarIDs,
+                          netcdfDimVarIDs, true);
 
     // Write Fields
     for (auto f = 0; f < output.size(); f++) {
@@ -246,20 +251,22 @@ void ParallelFieldSetIO::write(const atlas::FieldSet& source, const std::string&
     int retval;
     if ((retval = nc_close(netcdfGeneralIDs[0]))) ERR(retval);
     oops::Log::info() << "util::ParallelFieldSetIO::write: finished writing file "
-                      << ncfilepath << std::endl;
+                      << filepath << std::endl;
 }
 
 // -------------------------------------------------------------------------------------------------
 
-void ParallelFieldSetIO::write(const atlas::Field& source, const std::string& ncfilepath) const {
+void ParallelFieldSetIO::write(const atlas::Field& source,
+                               const eckit::LocalConfiguration& config) const {
     atlas::FieldSet fieldSet;
     fieldSet.add(source);
-    write(fieldSet, ncfilepath);
+    write(fieldSet, config);
 }
 
 // -------------------------------------------------------------------------------------------------
 
-void ParallelFieldSetIO::read(atlas::FieldSet& target, const std::string& ncfilepath) const {
+void ParallelFieldSetIO::read(atlas::FieldSet& target,
+                              const eckit::LocalConfiguration& config) const {
     util::Timer timer(classname(), "read");
 
     ASSERT_MSG(redistributeRead_,
@@ -275,12 +282,15 @@ void ParallelFieldSetIO::read(atlas::FieldSet& target, const std::string& ncfile
     std::vector<std::vector<std::string>> dimNamesForEveryVar;
     std::vector<int> netcdfGeneralIDs, netcdfDimIDs, netcdfVarIDs;
     std::vector<std::vector<int>> netcdfDimVarIDs;
-    eckit::LocalConfiguration config;
+    eckit::LocalConfiguration emptyCconfig;
+
+    // Build filepath
+    const std::string filepath = util::ncFilePath(config);
 
     // Read header
     oops::Log::info() << "util::ParallelFieldSetIO::read: reading file "
-                      << ncfilepath << std::endl;
-    atlasArrayInquire(ncfilepath, dimNames, dimSizes, variables, dimNamesForEveryVar, config,
+                      << filepath << std::endl;
+    atlasArrayInquire(filepath, dimNames, dimSizes, variables, dimNamesForEveryVar, emptyCconfig,
                       netcdfGeneralIDs, netcdfDimIDs, netcdfVarIDs, netcdfDimVarIDs, true);
 
     // Read Fields
@@ -295,7 +305,7 @@ void ParallelFieldSetIO::read(atlas::FieldSet& target, const std::string& ncfile
     int retval;
     if ((retval = nc_close(netcdfGeneralIDs[0]))) ERR(retval);
     oops::Log::info() << "util::ParallelFieldSetIO::read: finished reading file "
-                      << ncfilepath << std::endl;
+                      << filepath << std::endl;
 
     // Redistribute data to target Fields
     redistributeRead_.execute(input, target);
@@ -305,10 +315,11 @@ void ParallelFieldSetIO::read(atlas::FieldSet& target, const std::string& ncfile
 
 // -------------------------------------------------------------------------------------------------
 
-void ParallelFieldSetIO::read(atlas::Field& target, const std::string& ncfilepath) const {
+void ParallelFieldSetIO::read(atlas::Field& target,
+                              const eckit::LocalConfiguration& config) const {
     atlas::FieldSet fieldSet;
     fieldSet.add(target);
-    read(fieldSet, ncfilepath);
+    read(fieldSet, config);
 }
 
 // -------------------------------------------------------------------------------------------------

@@ -216,13 +216,11 @@ void HybridLinearModelCoeffs<MODEL>::read() {
   util::Timer timer(classname(), "read");
   const std::vector<size_t> nLevelsAll(updateVars_.size(), nLevels_);
   eckit::LocalConfiguration inputConfig(coeffsConfig_, "input");
-  const std::string baseFilepath = inputConfig.getString("base filepath");
   util::DateTime time(timeWindow_.start());
   if (inputConfig.getBool("legacy", true)) {
     while (time < timeWindow_.end()) {
       time += updateTstep_;
-      const std::string filepath = baseFilepath + "_" + time.toStringIO();
-      inputConfig.set("filepath", filepath);
+      inputConfig.set("suffix", "_" + time.toStringIO());
       // TODO(someone): when updateVars_ have levels, replace by the call taking vars
       util::readFieldSet(updateGeometry_.getComm(), updateGeometry_.functionSpace(), nLevelsAll,
                          updateVars_.variables(), inputConfig, coeffsSaver_.at(time));
@@ -233,8 +231,8 @@ void HybridLinearModelCoeffs<MODEL>::read() {
                                 util::ParallelFieldSetIO::Mode::Read);
     while (time < timeWindow_.end()) {
       time += updateTstep_;
-      const std::string filepath = baseFilepath + "_" + time.toStringIO() + ".nc";
-      io.read(coeffsSaver_.at(time), filepath);
+      inputConfig.set("suffix", "_" + time.toStringIO());
+      io.read(coeffsSaver_.at(time), inputConfig);
     }
   }
   Log::trace() << "HybridLinearModelCoeffs<MODEL>::read() done" << std::endl;
@@ -247,11 +245,9 @@ void HybridLinearModelCoeffs<MODEL>::write() const {
   Log::trace() << "HybridLinearModelCoeffs<MODEL>::write() starting" << std::endl;
   util::Timer timer(classname(), "write");
   eckit::LocalConfiguration outputConfig(coeffsConfig_, "output");
-  const std::string baseFilepath = outputConfig.getString("base filepath");
   if (outputConfig.getBool("legacy", true)) {
     for (const auto & element : coeffsSaver_) {
-      const std::string filepath = baseFilepath + "_" + element.first.toStringIO();
-      outputConfig.set("filepath", filepath);
+      outputConfig.set("suffix", "_" + element.first.toStringIO());
       util::writeFieldSet(updateGeometry_.getComm(), outputConfig, element.second);
     }
   } else {
@@ -259,8 +255,8 @@ void HybridLinearModelCoeffs<MODEL>::write() const {
                                 outputConfig.getString("grid name"),
                                 util::ParallelFieldSetIO::Mode::Write);
     for (const auto & element : coeffsSaver_) {
-      const std::string filepath = baseFilepath + "_" + element.first.toStringIO() + ".nc";
-      io.write(element.second, filepath);
+      outputConfig.set("suffix", "_" + element.first.toStringIO());
+      io.write(element.second, outputConfig);
     }
   }
   Log::trace() << "HybridLinearModelCoeffs<MODEL>::write() done" << std::endl;

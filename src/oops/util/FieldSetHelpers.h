@@ -157,7 +157,11 @@ std::vector<double> fieldSetToBuffer(const atlas::FieldSet &);
 /// @param  buf The 1D buffer to convert.
 /// @param  fieldSet The FieldSet to populate.
 void fieldSetFromBuffer(atlas::FieldSet &, const std::vector<double> &);
-
+/// @brief Create NetCDF file name from configuration
+/// @param comm Communicator.
+/// @param config File configuration
+std::string ncFilePath(const eckit::Configuration &,
+                       const eckit::mpi::Comm & = eckit::mpi::comm());
 // -----------------------------------------------------------------------------
 
 }  // namespace util

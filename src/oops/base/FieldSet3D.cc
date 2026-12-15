@@ -276,8 +276,7 @@ void FieldSet3D::read(const atlas::FunctionSpace & fspace,
                       const util::ParallelFieldSetIO & io,
                       const eckit::LocalConfiguration & conf) {
   FieldSet3D::init(fspace, vars);
-  std::string filename = conf.getString("filename");
-  io.read(fset_, filename);
+  io.read(fset_, conf);
 }
 
 // -----------------------------------------------------------------------------
@@ -290,8 +289,7 @@ void FieldSet3D::write(const eckit::LocalConfiguration & conf) const {
 
 void FieldSet3D::write(const eckit::LocalConfiguration & conf,
                        const util::ParallelFieldSetIO & io) const {
-  std::string filename = conf.getString("filename");
-  io.write(fset_, filename);
+  io.write(fset_, conf);
 }
 
 // -----------------------------------------------------------------------------

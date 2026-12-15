@@ -118,33 +118,36 @@ void test(const size_t configNumber) {
     setupFieldSets(source, target, nativeFunctionSpace, config);
 
     // Test symmetry of write and read methods on constant number of PEs
-    const auto ncfilepath = TestEnvironment::config().getString("datadir") + "/" +
-                            "test_util_parallelfieldsetio_" +
-                            std::to_string(atlas::mpi::comm().size()) + "PE-" +
-                            "config" + std::to_string(configNumber) + ".nc";
+    const auto filepath = TestEnvironment::config().getString("datadir") + "/" +
+                          "test_util_parallelfieldsetio_" +
+                          std::to_string(atlas::mpi::comm().size()) + "PE-" +
+                          "config" + std::to_string(configNumber);
+    eckit::LocalConfiguration ioConfig;
+    ioConfig.set("filepath", filepath);
 
     if (source.size() == 1) {
         // If nfields == 1, check Field API
-        parallelFieldSetIO.write(source[0], ncfilepath);
-        parallelFieldSetIO.read(target[0], ncfilepath);
+        parallelFieldSetIO.write(source[0], ioConfig);
+        parallelFieldSetIO.read(target[0], ioConfig);
     } else {
         // Otherwise, check FieldSet API
-        parallelFieldSetIO.write(source, ncfilepath);
-        parallelFieldSetIO.read(target, ncfilepath);
+        parallelFieldSetIO.write(source, ioConfig);
+        parallelFieldSetIO.read(target, ioConfig);
     }
     EXPECT(util::compareFieldSets(source, target, 1.0e-16));
 
     if (atlas::mpi::comm().size() != 1) {
         // Test invariance of file to domain decomposition
-        const auto ncfilepathSerial = TestEnvironment::config().getString("datadir") + "/" +
-                                      "test_util_parallelfieldsetio_1PE-" +
-                                      "config" + std::to_string(configNumber) + ".nc";
+        const auto filepathSerial = TestEnvironment::config().getString("datadir") + "/" +
+                                    "test_util_parallelfieldsetio_1PE-" +
+                                    "config" + std::to_string(configNumber);
+        ioConfig.set("filepath", filepathSerial);
 #if !defined(AOCC) && !defined(NVHPC)
-        if (std::filesystem::exists(ncfilepathSerial)) {
+        if (std::filesystem::exists(filepathSerial)) {
 #else
-        if (access(ncfilepathSerial.c_str(), 0) == 0) {
+        if (access(filepathSerial.c_str(), 0) == 0) {
 #endif
-            parallelFieldSetIO.read(target, ncfilepath);
+            parallelFieldSetIO.read(target, ioConfig);
             EXPECT(util::compareFieldSets(source, target, 1.0e-16));
         } else {
             oops::Log::warning() <<
