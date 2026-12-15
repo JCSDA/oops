@@ -32,6 +32,9 @@ namespace oops {
  *                        halfInfluenceSize is the number of levels above and below the level of
  *                        interest which the regressions are performed over. This is configured via
  *                        the HybridLinearModelCoeffs class.
+ * "global normalization" : (Optional) boolean to decide whether RMS-by-variable-by-level
+ *                          normalization (for conditioning matrices before SVD) is done globally
+ *                          (default) or per PE .
  * ─────────────────────────────────────────────────────────────────────────────
  * "regularization"     : (Optional) configuration for regularization options
  *
@@ -111,7 +114,8 @@ HtlmCalculator<MODEL>::HtlmCalculator(const eckit::Configuration & config,
   nLevels_(updateGeometry.variableSizes(updateVars_)[0]),
   ensembleSize_(ensemble.size()),
   core_(config, updateVars_, nLevels_, influenceSize, ensembleSize_,
-        ensemble.getRmsVals(updateVars_, nLevels_), owned,
+        ensemble.getRmsVals(updateVars_, nLevels_, config.getBool("global normalization", true)),
+        owned,
         regularizationFieldSet(config, updateGeometry, updateVars_),
         updateGeometry.levelsAreTopDown()) {}
 

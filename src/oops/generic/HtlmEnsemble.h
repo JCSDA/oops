@@ -71,7 +71,7 @@ class HtlmEnsemble{
 
   HtlmEnsemble(const eckit::Configuration &, SimpleLinearModel_ &, const Geometry_ &,
                const Variables &);
-  atlas::FieldSet getRmsVals(const Variables &, const atlas::idx_t) const;
+  atlas::FieldSet getRmsVals(const Variables &, const atlas::idx_t, const bool) const;
   void step(const util::Duration &, SimpleLinearModel_ &);
 
   IncrementSet_ & getLinearEnsemble() {return linearEnsemble_;}
@@ -178,10 +178,11 @@ HtlmEnsemble<MODEL>::HtlmEnsemble(const eckit::Configuration & config,
 
 template<typename MODEL>
 atlas::FieldSet HtlmEnsemble<MODEL>::getRmsVals(const Variables & updateVars,
-                                                const atlas::idx_t nLevels) const {
+                                                const atlas::idx_t nLevels,
+                                                const bool global) const {
   atlas::FieldSet rmsVals;
   for (const auto & var : updateVars) {
-    std::vector<double> rmsVar = linearEnsemble_[0].rmsByVariableByLevel(var, false);
+    const std::vector<double> rmsVar = linearEnsemble_[0].rmsByVariableByLevel(var, global);
     rmsVals.add(atlas::Field(
       var.name(), atlas::array::make_datatype<double>(), atlas::array::make_shape(nLevels)));
     auto rmsView = atlas::array::make_view<double, 1>(rmsVals[var.name()]);
