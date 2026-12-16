@@ -22,6 +22,7 @@
 #include "oops/base/Variable.h"
 #include "oops/util/FieldSetHelpers.h"
 #include "oops/util/FieldSetOperations.h"
+#include "oops/util/for_each.h"
 #include "oops/util/Logger.h"
 #include "oops/util/missingValues.h"
 #include "oops/util/ParallelFieldSetIO.h"
@@ -366,13 +367,62 @@ void FieldSet3D::print(std::ostream & os) const {
 
 // -----------------------------------------------------------------------------
 
+namespace {
+
+// Returns true when every horizontal index of field is an owned point. Fields without a function
+// space and spectral fields have no halo, and their function spaces provide no ghost field.
+bool allPointsOwned(const atlas::Field & field) {
+  return !field.functionspace() || field.functionspace().type() == "Spectral";
+}
+
+// Calls f(jnode) for each owned point of field, i.e. each horizontal index whose ghost flag is 0.
+// As in util::for_each_value, a field whose halo all comes after its owned points (as recent
+// Atlas versions report through Field::halo()) is walked as one range, without the ghost field.
+template <typename Functor>
+void forEachOwnedPoint(const atlas::Field & field, Functor && f) {
+  if (allPointsOwned(field)) {
+    for (atlas::idx_t jnode = 0; jnode < field.shape(0); ++jnode) {
+      f(jnode);
+    }
+  } else if (util::details::hasContiguousOwnedPoints(field)) {
+    const auto[iStart, iEnd] = util::details::getContiguousHorizontalIndexSpace(field, false);
+    for (atlas::idx_t jnode = iStart; jnode < iEnd; ++jnode) {
+      f(jnode);
+    }
+  } else {
+    const auto ghost = atlas::array::make_view<int, 1>(field.functionspace().ghost());
+    for (atlas::idx_t jnode = 0; jnode < field.shape(0); ++jnode) {
+      if (ghost(jnode) == 0) {
+        f(jnode);
+      }
+    }
+  }
+}
+
+size_t countOwnedPoints(const atlas::Field & field) {
+  if (allPointsOwned(field)) {
+    return field.shape(0);
+  }
+  if (util::details::hasContiguousOwnedPoints(field)) {
+    const auto[iStart, iEnd] = util::details::getContiguousHorizontalIndexSpace(field, false);
+    return iEnd - iStart;
+  }
+  size_t nOwned = 0;
+  forEachOwnedPoint(field, [&](const atlas::idx_t) { ++nOwned; });
+  return nOwned;
+}
+
+}  // namespace
+
+// -----------------------------------------------------------------------------
+
 size_t FieldSet3D::serialSize() const {
   // size of valid time + number of variables
   size_t fset_size = validTime_.serialSize() + 1;
   for (const auto & field : fset_) {
     assert(field.rank() == 2);
-    // size of field + dimension sizes (2) + variable name hash (1)
-    fset_size += field.shape(0) * field.shape(1) + 3;
+    // size of field on owned points + dimension sizes (2) + variable name hash (1)
+    fset_size += countOwnedPoints(field) * field.shape(1) + 3;
   }
   return fset_size;
 }
@@ -380,8 +430,15 @@ size_t FieldSet3D::serialSize() const {
 // -----------------------------------------------------------------------------
 
 void FieldSet3D::serialize(std::vector<double> & vect)  const {
-  // Allocate space
-  const size_t fset_size = this->serialSize();
+  // Count the owned points of each field once, then allocate space
+  std::vector<size_t> nOwned;
+  nOwned.reserve(fset_.size());
+  size_t fset_size = validTime_.serialSize() + 1;
+  for (const auto & field : fset_) {
+    assert(field.rank() == 2);
+    nOwned.push_back(countOwnedPoints(field));
+    fset_size += nOwned.back() * field.shape(1) + 3;
+  }
   vect.reserve(vect.size() + fset_size);
 
   // serialize valid time and number of variables
@@ -389,21 +446,22 @@ void FieldSet3D::serialize(std::vector<double> & vect)  const {
   vect.push_back(fset_.size());
 
   static_assert(sizeof(double) == sizeof(size_t));
-  // Serialize the fields, including variable name hashes and sizes
-  for (const auto & field : fset_) {
+  // Serialize the fields on their owned points, including variable name hashes and sizes
+  for (size_t jfield = 0; jfield < fset_.size(); ++jfield) {
+    const atlas::Field & field = fset_[jfield];
     const size_t varname_hash = std::hash<std::string>{}(field.name());
     const double* varname_hash_asdouble = reinterpret_cast<const double*>(&varname_hash);
     vect.push_back(*varname_hash_asdouble);
-    vect.push_back(field.shape(0));
+    vect.push_back(nOwned[jfield]);
     vect.push_back(field.shape(1));
     size_t index = vect.size();
-    vect.resize(vect.size() + field.shape(0) * field.shape(1));
+    vect.resize(vect.size() + nOwned[jfield] * field.shape(1));
     const auto view = atlas::array::make_view<double, 2>(field);
-    for (int jnode = 0; jnode < field.shape(0); ++jnode) {
-      for (int jlevel = 0; jlevel < field.shape(1); ++jlevel) {
+    forEachOwnedPoint(field, [&](const atlas::idx_t jnode) {
+      for (atlas::idx_t jlevel = 0; jlevel < field.shape(1); ++jlevel) {
         vect[index++] = view(jnode, jlevel);
       }
-    }
+    });
   }
 }
 
@@ -436,20 +494,27 @@ void FieldSet3D::deserialize(const std::vector<double> & vect, size_t & index) {
                          << "corresponding serialized FieldSet3D variable." << std::endl;
       throw eckit::BadParameter("FieldSet3D::deserialize failed: different variable name", Here());
     }
-    const int other_field_shape_0 = vect[index++];
+    const size_t nOwned = countOwnedPoints(field);
+    const size_t other_nowned = vect[index++];
     const int other_field_shape_1 = vect[index++];
-    if (other_field_shape_0 != field.shape(0) || other_field_shape_1 != field.shape(1)) {
-      Log::error() << "This FieldSet3D variable " << field.name() << " sizes: "
-                         << field.shape(0) << ", " << field.shape(1) << std::endl;
-      Log::error() << "Serialized FieldSet3D variable " << field.name() << " sizes: "
-                         << other_field_shape_0 << ", " << other_field_shape_1 << std::endl;
+    if (other_nowned != nOwned || other_field_shape_1 != field.shape(1)) {
+      Log::error() << "This FieldSet3D variable " << field.name() << " owned points, levels: "
+                         << nOwned << ", " << field.shape(1) << std::endl;
+      Log::error() << "Serialized FieldSet3D variable " << field.name()
+                         << " owned points, levels: " << other_nowned << ", "
+                         << other_field_shape_1 << std::endl;
       throw eckit::BadParameter("FieldSet3D::deserialize failed: different field shapes", Here());
     }
     auto view = atlas::array::make_view<double, 2>(field);
-    for (int jnode = 0; jnode < field.shape(0); ++jnode) {
-      for (int jlevel = 0; jlevel < field.shape(1); ++jlevel) {
+    forEachOwnedPoint(field, [&](const atlas::idx_t jnode) {
+      for (atlas::idx_t jlevel = 0; jlevel < field.shape(1); ++jlevel) {
         view(jnode, jlevel) = vect[index++];
       }
+    });
+    // Only owned points were serialized, so a field with a halo is marked dirty to have the
+    // next halo exchange refresh its halo.
+    if (nOwned < static_cast<size_t>(field.shape(0))) {
+      field.set_dirty(true);
     }
   }
 }

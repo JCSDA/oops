@@ -1112,6 +1112,11 @@ if(BUILD_TESTING)
                     ARGS    "test/testinput/empty.yaml"
                     LIBS    oops )
 
+  ecbuild_add_test( TARGET  oops_base_fieldset3d_serialize
+                    SOURCES test/base/FieldSet3DSerialize.cc
+                    MPI     2
+                    LIBS    oops )
+
   ecbuild_add_test( TARGET  oops_base_fieldsets
                     SOURCES test/base/FieldSets.cc
                     ARGS    "test/testinput/fieldsets.yaml"

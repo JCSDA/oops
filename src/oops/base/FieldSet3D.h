@@ -117,7 +117,9 @@ class FieldSet3D : public util::Serializable,
   void write(const eckit::LocalConfiguration &,
              const util::ParallelFieldSetIO &) const;
 
-  /// Serialize / deserializee
+  /// Serialize / deserialize
+  /// The owned points of each field are serialized. Deserializing leaves the halos untouched,
+  /// so fields with halos are marked as dirty.
   size_t serialSize() const override;
   void serialize(std::vector<double> &) const override;
   void deserialize(const std::vector<double> &, size_t &) override;
