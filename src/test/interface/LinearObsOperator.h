@@ -58,12 +58,9 @@ template <typename OBS> void testConstructor() {
   typedef ObsTestsFixture<OBS>          Test_;
   typedef oops::ObsSpace<OBS>           ObsSpace_;
 
-  const std::vector<eckit::LocalConfiguration> obsConfs =
-      TestEnvironment::config().getSubConfigurations("observations");
-
   size_t jj = 0;
   for (const std::shared_ptr<ObsSpace_> & obspace : Test_::obspace()) {
-    const eckit::Configuration & obsConf = obsConfs[jj++];
+    const eckit::Configuration & obsConf = Test_::config(jj++);
     const eckit::LocalConfiguration linobsopconf = linearObsOperatorConf(obsConf);
 
     if (!obsConf.has("expect constructor to throw exception with message")) {
@@ -99,12 +96,9 @@ template <typename OBS> void testLinearity() {
   const double coef = 3.14;
   const double tol = 1.0e-11;
 
-  const std::vector<eckit::LocalConfiguration> obsConfs =
-      TestEnvironment::config().getSubConfigurations("observations");
-
   size_t jj = 0;
   for (const std::shared_ptr<ObsSpace_> & obspace : Test_::obspace()) {
-    const eckit::Configuration & obsconf = obsConfs[jj++];
+    const eckit::Configuration & obsconf = Test_::config(jj++);
     if (obsconf.has("expect constructor to throw exception with message") ||
         obsconf.has("expect setTrajectory to throw exception with message") ||
         obsconf.has("expect simulateObs to throw exception with message") ||
@@ -194,12 +188,9 @@ template <typename OBS> void testAdjoint() {
   typedef oops::ObsVector<OBS>         ObsVector_;
   const double zero = 0.0;
 
-  const std::vector<eckit::LocalConfiguration> obsConfs =
-      TestEnvironment::config().getSubConfigurations("observations");
-
   size_t jj = 0;
   for (const std::shared_ptr<ObsSpace_> & obspace : Test_::obspace()) {
-    const eckit::Configuration & obsconf = obsConfs[jj++];
+    const eckit::Configuration & obsconf = Test_::config(jj++);
     if (obsconf.has("expect constructor to throw exception with message") ||
         obsconf.has("expect setTrajectory to throw exception with message") ||
         obsconf.has("expect simulateObs to throw exception with message") ||
@@ -294,12 +285,9 @@ template <typename OBS> void testTangentLinear() {
   typedef oops::ObsSpace<OBS>          ObsSpace_;
   typedef oops::ObsVector<OBS>         ObsVector_;
 
-  const std::vector<eckit::LocalConfiguration> obsConfs =
-      TestEnvironment::config().getSubConfigurations("observations");
-
   size_t jj = 0;
   for (const std::shared_ptr<ObsSpace_> & obspace : Test_::obspace()) {
-    const eckit::Configuration & obsconf = obsConfs[jj++];
+    const eckit::Configuration & obsconf = Test_::config(jj++);
     if (obsconf.has("expect constructor to throw exception with message") ||
         obsconf.has("expect setTrajectory to throw exception with message") ||
         obsconf.has("expect simulateObs to throw exception with message") ||
@@ -414,12 +402,9 @@ template <typename OBS> void testException() {
   typedef oops::ObsSpace<OBS>          ObsSpace_;
   typedef oops::ObsVector<OBS>         ObsVector_;
 
-  const std::vector<eckit::LocalConfiguration> obsConfs =
-      TestEnvironment::config().getSubConfigurations("observations");
-
   size_t jj = 0;
   for (const std::shared_ptr<ObsSpace_> & obspace : Test_::obspace()) {
-    const eckit::Configuration & obsconf = obsConfs[jj++];
+    const eckit::Configuration & obsconf = Test_::config(jj++);
     if (obsconf.has("expect constructor to throw exception with message"))
       continue;
 

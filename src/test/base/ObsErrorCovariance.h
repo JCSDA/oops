@@ -38,12 +38,9 @@ template <typename OBS> void testConstructor() {
   typedef oops::ObsError<OBS>                  Covar_;
   typedef oops::ObsSpace<OBS>                  ObsSpace_;
 
-  std::vector<eckit::LocalConfiguration> conf;
-  TestEnvironment::config().get("observations", conf);
-
   size_t jj = 0;
   for (const std::shared_ptr<ObsSpace_> & obspace : Test_::obspace()) {
-    const eckit::Configuration & obsConf = conf[jj++];
+    const eckit::Configuration & obsConf = Test_::config(jj++);
     const eckit::LocalConfiguration rconf(obsConf, "obs error");
     std::unique_ptr<Covar_> R = std::make_unique<Covar_>(rconf, *obspace);
     EXPECT(R.get());
@@ -63,12 +60,9 @@ template <typename OBS> void testReader() {
   typedef oops::ObsSpace<OBS>                  ObsSpace_;
   typedef oops::ObsVector<OBS>                 ObsVector_;
 
-  std::vector<eckit::LocalConfiguration> conf;
-  TestEnvironment::config().get("observations", conf);
-
   size_t jj = 0;
   for (const std::shared_ptr<ObsSpace_> & obspace : Test_::obspace()) {
-    const eckit::Configuration & obsConf = conf[jj++];
+    const eckit::Configuration & obsConf = Test_::config(jj++);
     if (!obsConf.has("obs error test")) {
         const std::string name = obspace->obsname();
         oops::Log::info() << name + ": Test Reader not found" << std::endl;
@@ -106,12 +100,9 @@ template <typename OBS> void testMultiplies() {
   typedef oops::ObsSpace<OBS>                  ObsSpace_;
   typedef oops::ObsVector<OBS>                 ObsVector_;
 
-  std::vector<eckit::LocalConfiguration> conf;
-  TestEnvironment::config().get("observations", conf);
-
   size_t jj = 0;
   for (const std::shared_ptr<ObsSpace_> & obspace : Test_::obspace()) {
-    const eckit::Configuration & obsConf = conf[jj++];
+    const eckit::Configuration & obsConf = Test_::config(jj++);
     ObsVector_ obserr(*obspace, "ObsError");
 
     const eckit::LocalConfiguration rconf(obsConf, "obs error");
@@ -156,12 +147,9 @@ template <typename OBS> void testAccessors() {
   typedef oops::ObsSpace<OBS>                  ObsSpace_;
   typedef oops::ObsVector<OBS>                 ObsVector_;
 
-  std::vector<eckit::LocalConfiguration> conf;
-  TestEnvironment::config().get("observations", conf);
-
   size_t jj = 0;
   for (const std::shared_ptr<ObsSpace_> & obspace : Test_::obspace()) {
-    const eckit::Configuration & obsConf = conf[jj++];
+    const eckit::Configuration & obsConf = Test_::config(jj++);
     ObsVector_ obserr(*obspace, "ObsError");
 
     const eckit::LocalConfiguration rconf(obsConf, "obs error");
@@ -198,14 +186,11 @@ template <typename OBS> void testLocalize() {
   typedef oops::ObsSpace<OBS>                  ObsSpace_;
   typedef oops::ObsVector<OBS>                 ObsVector_;
 
-  std::vector<eckit::LocalConfiguration> conf;
-  TestEnvironment::config().get("observations", conf);
-
   bool testLocalize;
 
   size_t jj = 0;
   for (const std::shared_ptr<ObsSpace_> & obspace : Test_::obspace()) {
-    const eckit::Configuration & obsConf = conf[jj++];
+    const eckit::Configuration & obsConf = Test_::config(jj++);
     if (obsConf.has("obs error test")) {
       const eckit::LocalConfiguration testConf(obsConf, "obs error test");
       testLocalize = testConf.getBool("test localization", true);
@@ -252,12 +237,9 @@ template <typename OBS> void testLocalInverseMultiply() {
   typedef oops::ObsSpace<OBS>                  ObsSpace_;
   typedef oops::ObsVector<OBS>                 ObsVector_;
 
-  std::vector<eckit::LocalConfiguration> conf;
-  TestEnvironment::config().get("observations", conf);
-
   size_t jj = 0;
   for (const std::shared_ptr<ObsSpace_> & obspace : Test_::obspace()) {
-    const eckit::Configuration & obsConf = conf[jj++];
+    const eckit::Configuration & obsConf = Test_::config(jj++);
     if (!obsConf.has("obs error test")) {
         const std::string name = obspace->obsname();
         oops::Log::info() << name + ": obs error test not found" << std::endl;

@@ -41,12 +41,9 @@ template <typename OBS> void testConstructor() {
   typedef oops::ObsSpace<OBS>                ObsSpace_;
   typedef ObsTestsFixture<OBS>               Test_;
 
-  const std::vector<eckit::LocalConfiguration> obsConfs =
-      TestEnvironment::config().getSubConfigurations("observations");
-
   size_t jj = 0;
   for (const std::shared_ptr<ObsSpace_> & obspace : Test_::obspace()) {
-    const eckit::Configuration & obsConf = obsConfs[jj++];
+    const eckit::Configuration & obsConf = Test_::config(jj++);
     const eckit::LocalConfiguration obsOpConf(obsConf, "obs operator");
     if (!obsConf.has("expect constructor to throw exception with message")) {
       auto hop = std::make_unique<ObsOperator_>(*obspace, obsOpConf);
@@ -74,12 +71,9 @@ template <typename OBS> void testSimulateObs() {
   typedef oops::ObsVector<OBS>         ObsVector_;
   typedef ObsTestsFixture<OBS>         Test_;
 
-  const std::vector<eckit::LocalConfiguration> obsConfs =
-      TestEnvironment::config().getSubConfigurations("observations");
-
   size_t jj = 0;
   for (const std::shared_ptr<ObsSpace_> & obspace : Test_::obspace()) {
-    const eckit::Configuration & obsConf = obsConfs[jj++];
+    const eckit::Configuration & obsConf = Test_::config(jj++);
     if (obsConf.has("expect constructor to throw exception with message"))
       continue;
 
