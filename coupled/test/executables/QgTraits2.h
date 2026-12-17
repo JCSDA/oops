@@ -25,7 +25,9 @@
 #include "model/ModelData.h"
 #include "model/StateQG.h"
 
+#include "oops/base/LinearModelBase.h"
 #include "oops/base/ModelBase.h"
+#include "oops/interface/LinearModel.h"
 #include "oops/interface/Model.h"
 
 namespace qg {
@@ -40,8 +42,6 @@ struct QgTraits2 {
   typedef qg::GeometryQG            Geometry;
 
   typedef qg::GeometryQGIterator    GeometryIterator;
-
-  typedef qg::TlmQG                 LinearModel;
 
   typedef qg::ChangeVarQG           VariableChange;
   typedef qg::ChangeVarTLADQG       LinearVariableChange;
@@ -59,6 +59,11 @@ struct QgTraits2 {
   static void registerModels() {
     static oops::ModelMaker<QgTraits2, oops::interface::Model<QgTraits2, ModelQG> >
         makerQG2_("QG 2");
+  }
+
+  static void registerLinearModels() {
+    static oops::LinearModelMaker<QgTraits2, oops::interface::LinearModel<QgTraits2, TlmQG> >
+        makerTlmQG2_("QgTLM");
   }
 };
 

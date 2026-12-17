@@ -23,9 +23,8 @@ namespace interface {
 
 // -----------------------------------------------------------------------------
 
-template<typename MODEL>
+template<typename MODEL, typename IMPL>
 class LinearModel : public oops::LinearModelBase<MODEL> {
-  typedef typename MODEL::LinearModel     LinearModel_;
   typedef oops::Geometry<MODEL>           Geometry_;
   typedef oops::Increment<MODEL>          Increment_;
   typedef oops::ModelAuxControl<MODEL>    ModelAuxCtl_;
@@ -58,25 +57,25 @@ class LinearModel : public oops::LinearModelBase<MODEL> {
  private:
   void print(std::ostream &) const override;
 
-  std::unique_ptr<LinearModel_> tlm_;
+  std::unique_ptr<IMPL> tlm_;
 };
 
 // -----------------------------------------------------------------------------
 
-template<typename MODEL>
-LinearModel<MODEL>::LinearModel(const Geometry_ & resol, const eckit::Configuration & conf)
+template<typename MODEL, typename IMPL>
+LinearModel<MODEL, IMPL>::LinearModel(const Geometry_ & resol, const eckit::Configuration & conf)
   : tlm_()
 {
   Log::trace() << "LinearModel<MODEL>::LinearModel starting" << std::endl;
   util::Timer timer(classname(), "LinearModel");
-  tlm_.reset(new LinearModel_(resol.geometry(), conf));
+  tlm_.reset(new IMPL(resol.geometry(), conf));
   Log::trace() << "LinearModel<MODEL>::LinearModel done" << std::endl;
 }
 
 // -----------------------------------------------------------------------------
 
-template<typename MODEL>
-LinearModel<MODEL>::~LinearModel() {
+template<typename MODEL, typename IMPL>
+LinearModel<MODEL, IMPL>::~LinearModel() {
   Log::trace() << "LinearModel<MODEL>::~LinearModel starting" << std::endl;
   util::Timer timer(classname(), "~LinearModel");
   tlm_.reset();
@@ -85,8 +84,9 @@ LinearModel<MODEL>::~LinearModel() {
 
 // -----------------------------------------------------------------------------
 
-template<typename MODEL>
-void LinearModel<MODEL>::setTrajectory(const State_ & xx, State_ & xlr, const ModelAuxCtl_ & maux) {
+template<typename MODEL, typename IMPL>
+void LinearModel<MODEL, IMPL>::setTrajectory(const State_ & xx, State_ & xlr,
+                                             const ModelAuxCtl_ & maux) {
   Log::trace() << "LinearModel<MODEL>::setTrajectory starting" << std::endl;
   util::Timer timer(classname(), "setTrajectory");
   tlm_->setTrajectory(xx.state(), xlr.state(), maux.modelauxcontrol());
@@ -95,8 +95,8 @@ void LinearModel<MODEL>::setTrajectory(const State_ & xx, State_ & xlr, const Mo
 
 // -----------------------------------------------------------------------------
 
-template<typename MODEL>
-void LinearModel<MODEL>::initializeTL(Increment_ & dx) const {
+template<typename MODEL, typename IMPL>
+void LinearModel<MODEL, IMPL>::initializeTL(Increment_ & dx) const {
   Log::trace() << "LinearModel<MODEL>::initializeTL starting" << std::endl;
   util::Timer timer(classname(), "initializeTL");
   tlm_->initializeTL(dx.increment());
@@ -105,8 +105,8 @@ void LinearModel<MODEL>::initializeTL(Increment_ & dx) const {
 
 // -----------------------------------------------------------------------------
 
-template<typename MODEL>
-void LinearModel<MODEL>::stepTL(Increment_ & dx, const ModelAuxInc_ & merr) const {
+template<typename MODEL, typename IMPL>
+void LinearModel<MODEL, IMPL>::stepTL(Increment_ & dx, const ModelAuxInc_ & merr) const {
   Log::trace() << "LinearModel<MODEL>::stepTL starting" << std::endl;
   util::Timer timer(classname(), "stepTL");
   tlm_->stepTL(dx.increment(), merr.modelauxincrement());
@@ -115,8 +115,8 @@ void LinearModel<MODEL>::stepTL(Increment_ & dx, const ModelAuxInc_ & merr) cons
 
 // -----------------------------------------------------------------------------
 
-template<typename MODEL>
-void LinearModel<MODEL>::finalizeTL(Increment_ & dx) const {
+template<typename MODEL, typename IMPL>
+void LinearModel<MODEL, IMPL>::finalizeTL(Increment_ & dx) const {
   Log::trace() << "LinearModel<MODEL>::finalizeTL starting" << std::endl;
   util::Timer timer(classname(), "finalizeTL");
   tlm_->finalizeTL(dx.increment());
@@ -124,8 +124,8 @@ void LinearModel<MODEL>::finalizeTL(Increment_ & dx) const {
 }
 
 // -----------------------------------------------------------------------------
-template<typename MODEL>
-void LinearModel<MODEL>::initializeAD(Increment_ & dx) const {
+template<typename MODEL, typename IMPL>
+void LinearModel<MODEL, IMPL>::initializeAD(Increment_ & dx) const {
   Log::trace() << "LinearModel<MODEL>::initializeAD starting" << std::endl;
   util::Timer timer(classname(), "initializeAD");
   tlm_->initializeAD(dx.increment());
@@ -134,8 +134,8 @@ void LinearModel<MODEL>::initializeAD(Increment_ & dx) const {
 
 // -----------------------------------------------------------------------------
 
-template<typename MODEL>
-void LinearModel<MODEL>::stepAD(Increment_ & dx, ModelAuxInc_ & merr) const {
+template<typename MODEL, typename IMPL>
+void LinearModel<MODEL, IMPL>::stepAD(Increment_ & dx, ModelAuxInc_ & merr) const {
   Log::trace() << "LinearModel<MODEL>::stepAD starting" << std::endl;
   util::Timer timer(classname(), "stepAD");
   tlm_->stepAD(dx.increment(), merr.modelauxincrement());
@@ -144,8 +144,8 @@ void LinearModel<MODEL>::stepAD(Increment_ & dx, ModelAuxInc_ & merr) const {
 
 // -----------------------------------------------------------------------------
 
-template<typename MODEL>
-void LinearModel<MODEL>::finalizeAD(Increment_ & dx) const {
+template<typename MODEL, typename IMPL>
+void LinearModel<MODEL, IMPL>::finalizeAD(Increment_ & dx) const {
   Log::trace() << "LinearModel<MODEL>::finalizeAD starting" << std::endl;
   util::Timer timer(classname(), "finalizeAD");
   tlm_->finalizeAD(dx.increment());
@@ -154,8 +154,8 @@ void LinearModel<MODEL>::finalizeAD(Increment_ & dx) const {
 
 // -----------------------------------------------------------------------------
 
-template<typename MODEL>
-void LinearModel<MODEL>::print(std::ostream & os) const {
+template<typename MODEL, typename IMPL>
+void LinearModel<MODEL, IMPL>::print(std::ostream & os) const {
   Log::trace() << "LinearModel<MODEL>::print starting" << std::endl;
   util::Timer timer(classname(), "print");
   os << *tlm_;

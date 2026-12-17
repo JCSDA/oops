@@ -27,7 +27,6 @@
 #include "model/ModelData.h"
 #include "model/ObsLocQG.h"
 #include "model/StateQG.h"
-#include "model/TlmQG.h"
 
 namespace qg {
 
@@ -39,8 +38,6 @@ struct QgTraits {
   typedef qg::GeometryQG            Geometry;
 
   typedef qg::GeometryQGIterator    GeometryIterator;
-
-  typedef qg::TlmQG                 LinearModel;
 
   typedef qg::ChangeVarQG           VariableChange;
   typedef qg::ChangeVarTLADQG       LinearVariableChange;
@@ -59,6 +56,7 @@ struct QgTraits {
   typedef qg::ObsLocQG              ObsLocalization;
 
   static void registerModels();
+  static void registerLinearModels();
   static void registerNorms() {}
 };
 

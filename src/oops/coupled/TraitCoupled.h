@@ -10,6 +10,7 @@
 
 #include <string>
 
+#include "oops/base/LinearModelBase.h"
 #include "oops/base/ModelBase.h"
 #include "oops/coupled/AuxCoupledModel.h"
 #include "oops/coupled/ErrorCovarianceCoupled.h"
@@ -23,6 +24,7 @@
 #include "oops/coupled/ModelDataCoupled.h"
 #include "oops/coupled/StateCoupled.h"
 #include "oops/coupled/VariableChangeCoupled.h"
+#include "oops/interface/LinearModel.h"
 #include "oops/interface/Model.h"
 
 namespace oops {
@@ -37,7 +39,6 @@ struct TraitCoupled {
   typedef GeometryCoupled<MODEL1, MODEL2>           Geometry;
   typedef IncrementCoupled<MODEL1, MODEL2>          Increment;
   typedef StateCoupled<MODEL1, MODEL2>              State;
-  typedef LinearModelCoupled<MODEL1, MODEL2>        LinearModel;
   typedef AuxCoupledModel<MODEL1, MODEL2>           ModelAuxControl;
   typedef VariableChangeCoupled<MODEL1, MODEL2>     VariableChange;
   typedef ModelAuxIncrementCoupled<MODEL1, MODEL2>  ModelAuxIncrement;
@@ -49,6 +50,12 @@ struct TraitCoupled {
   static void registerModels() {
     static ModelMaker<TraitCoupled, interface::Model<TraitCoupled, ModelCoupled<MODEL1, MODEL2>> >
         makerCouple_("Coupled");
+  }
+
+  static void registerLinearModels() {
+    typedef LinearModelCoupled<MODEL1, MODEL2> LinearModelCoupled_;
+    typedef interface::LinearModel<TraitCoupled, LinearModelCoupled_> LinearModelInterface_;
+    static LinearModelMaker<TraitCoupled, LinearModelInterface_> makerTlmCouple_("Coupled");
   }
 
   static void registerNorms() {}

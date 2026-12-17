@@ -14,7 +14,6 @@
 #include <map>
 #include <ostream>
 #include <string>
-#include <vector>
 
 #include "oops/util/Duration.h"
 #include "oops/util/ObjectCounter.h"
@@ -42,7 +41,6 @@ class TlmQG: public util::Printable,
              private util::ObjectCounter<TlmQG> {
  public:
   static const std::string classname() {return "qg::TlmQG";}
-  static std::vector<std::string> names() {return {"QgTLM"};}
 
   TlmQG(const GeometryQG &, const eckit::Configuration &);
   ~TlmQG();

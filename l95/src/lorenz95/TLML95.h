@@ -14,7 +14,6 @@
 #include <map>
 #include <ostream>
 #include <string>
-#include <vector>
 
 #include "oops/util/Duration.h"
 #include "oops/util/ObjectCounter.h"
@@ -44,7 +43,6 @@ class TLML95: public util::Printable,
               private util::ObjectCounter<TLML95> {
  public:
   static const std::string classname() {return "lorenz95::TLML95";}
-  static std::vector<std::string> names() {return {"L95TLM"};}
 
   TLML95(const Resolution &, const eckit::Configuration &);
   ~TLML95();

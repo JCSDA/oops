@@ -7,16 +7,24 @@
 
 #include <string>
 
+#include "oops/base/LinearModelBase.h"
 #include "oops/base/ModelBase.h"
+#include "oops/interface/LinearModel.h"
 #include "oops/interface/Model.h"
 
 #include "model/ModelQG.h"
 #include "model/QgTraits.h"
+#include "model/TlmQG.h"
 
 namespace qg {
 
 void QgTraits::registerModels() {
   static oops::ModelMaker<QgTraits, oops::interface::Model<QgTraits, ModelQG> > makerQG_("QG");
+}
+
+void QgTraits::registerLinearModels() {
+  static oops::LinearModelMaker<QgTraits, oops::interface::LinearModel<QgTraits, TlmQG> >
+      makerTlmQG_("QgTLM");
 }
 
 }  // namespace qg

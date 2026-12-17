@@ -47,7 +47,6 @@ class LinearModelCoupled : public util::Printable {
 
  public:
   static const std::string classname() {return "oops::interface::LinearModel";}
-  static std::vector<std::string> names() {return {"Coupled"};}
 
   LinearModelCoupled(const Geometry_ &, const eckit::Configuration &);
   ~LinearModelCoupled() = default;

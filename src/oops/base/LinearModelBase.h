@@ -87,7 +87,7 @@ class LinearModelFactory {
   /// \brief Create and return a new linear model.
   static LinearModelBase<MODEL> * create(const Geometry_ &, const eckit::Configuration &);
 
-  virtual ~LinearModelFactory() = default;
+  virtual ~LinearModelFactory() {getMakers().erase(name_);}
 
  protected:
   /// \brief Register a maker able to create linear models of type \p name.
@@ -100,6 +100,8 @@ class LinearModelFactory {
     static std::map < std::string, LinearModelFactory<MODEL> * > makers_;
     return makers_;
   }
+
+  std::string name_;
 };
 
 // -----------------------------------------------------------------------------
@@ -113,6 +115,7 @@ class LinearModelMaker : public LinearModelFactory<MODEL> {
 
   explicit LinearModelMaker(const std::string & name) : LinearModelFactory<MODEL>(name) {}
 
+ private:
   LinearModelBase<MODEL> * make(const Geometry_ & geom,
                                 const eckit::Configuration & config) override {
     Log::trace() << "LinearModelBase<MODEL>::make starting" << std::endl;
@@ -123,7 +126,7 @@ class LinearModelMaker : public LinearModelFactory<MODEL> {
 // -----------------------------------------------------------------------------
 
 template <typename MODEL>
-LinearModelFactory<MODEL>::LinearModelFactory(const std::string & name) {
+LinearModelFactory<MODEL>::LinearModelFactory(const std::string & name) : name_(name) {
   if (getMakers().find(name) != getMakers().end()) {
     throw std::runtime_error(name + " already registered in the linear model factory.");
   }

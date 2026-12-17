@@ -28,7 +28,6 @@
 #include "lorenz95/ObsLocGC99.h"
 #include "lorenz95/Resolution.h"
 #include "lorenz95/StateL95.h"
-#include "lorenz95/TLML95.h"
 
 namespace lorenz95 {
 
@@ -46,7 +45,6 @@ struct L95Traits {
   typedef lorenz95::LocalizationMatrixL95  Localization;
   typedef lorenz95::InterpolatorL95        LocalInterpolator;
 
-  typedef lorenz95::TLML95                 LinearModel;
 
   typedef lorenz95::IdChangeVariable       VariableChange;
   typedef lorenz95::IdChangeVarTLADL95     LinearVariableChange;
@@ -61,6 +59,7 @@ struct L95Traits {
   typedef lorenz95::ObsLocGC99             ObsLocalization;
 
   static void registerModels();
+  static void registerLinearModels();
   static void registerNorms() {}
 };
 

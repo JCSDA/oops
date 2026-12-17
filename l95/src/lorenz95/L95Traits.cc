@@ -7,16 +7,24 @@
 
 #include <string>
 
+#include "oops/base/LinearModelBase.h"
 #include "oops/base/ModelBase.h"
+#include "oops/interface/LinearModel.h"
 #include "oops/interface/Model.h"
 
 #include "lorenz95/L95Traits.h"
 #include "lorenz95/ModelL95.h"
+#include "lorenz95/TLML95.h"
 
 namespace lorenz95 {
 
 void L95Traits::registerModels() {
   static oops::ModelMaker<L95Traits, oops::interface::Model<L95Traits, ModelL95> > makerL95_("L95");
+}
+
+void L95Traits::registerLinearModels() {
+  static oops::LinearModelMaker<L95Traits, oops::interface::LinearModel<L95Traits, TLML95> >
+      makerTLML95_("L95TLM");
 }
 
 }  // namespace lorenz95
