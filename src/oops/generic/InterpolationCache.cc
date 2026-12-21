@@ -54,7 +54,7 @@ InterpolationCache::InterpolationCache(
 }
 
 const atlas::Interpolation& InterpolationCache::getInterp(
-    const std::vector<bool>& mask) const {
+    const MaskKey& mask) const {
   Log::trace() << classname() + "::getInterp start" << std::endl;
   util::Timer timer(classname(), "getInterp");
 

@@ -16,6 +16,8 @@
 
 namespace oops {
 
+using MaskKey = std::vector<bool>;
+
 /// \brief Lazily builds and caches atlas::Interpolation objects, keyed by
 /// location mask.
 ///
@@ -42,7 +44,7 @@ class InterpolationCache {
 
   /// \brief Get the interpolation object for \p mask, creating and caching it
   /// if necessary.
-  const atlas::Interpolation& getInterp(const std::vector<bool>& mask) const;
+  const atlas::Interpolation& getInterp(const MaskKey& mask) const;
 
  private:
   // FunctionSpace from Geometry.
@@ -57,8 +59,7 @@ class InterpolationCache {
   // Map of interpolation objects, keyed by mask.
   // Mutable keyword required as we need to construct an interpolation object if
   // it doesn't already exist.
-  mutable std::unordered_map<std::vector<bool>, atlas::Interpolation>
-      interpMap_{};
+  mutable std::unordered_map<MaskKey, atlas::Interpolation> interpMap_{};
 };
 
 }  // namespace oops

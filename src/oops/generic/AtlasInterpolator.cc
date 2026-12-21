@@ -32,7 +32,7 @@ AtlasInterpolator::AtlasInterpolator(const eckit::Configuration& conf,
 
 void AtlasInterpolator::apply(const Variables& variables,
                               const atlas::FieldSet& sourceFieldSet,
-                              const std::vector<bool>& mask,
+                              const MaskKey& mask,
                               std::vector<double>& targetFieldVec) const {
   Log::trace() << classname() + "::apply start" << std::endl;
   util::Timer timer(classname(), "apply");
@@ -46,7 +46,7 @@ void AtlasInterpolator::apply(const Variables& variables,
 
   // Create target fields from reduced source fields.
   auto targetFieldSet =
-      createTargetFields(interp.target(), interpSourceFieldSet);
+      getTargetFields(interp.target(), mask, interpSourceFieldSet);
 
   // Perform interpolation.
   interp.execute(interpSourceFieldSet, targetFieldSet);
@@ -59,7 +59,7 @@ void AtlasInterpolator::apply(const Variables& variables,
 
 void AtlasInterpolator::applyAD(
     const Variables& variables, atlas::FieldSet& sourceFieldSet,
-    const std::vector<bool>& mask,
+    const MaskKey& mask,
     const std::vector<double>& targetFieldVec) const {
   Log::trace() << classname() + "::applyAD start" << std::endl;
   util::Timer timer(classname(), "applyAD");
@@ -72,7 +72,7 @@ void AtlasInterpolator::applyAD(
 
   // Create target fields from reduced source fields.
   auto targetFieldSet =
-      createTargetFields(interp.target(), interpSourceFieldSet);
+      getTargetFields(interp.target(), mask, interpSourceFieldSet);
 
   // Copy target field vector to target field set.
   copyDataAD(targetFieldSet, mask, targetFieldVec);
@@ -99,26 +99,51 @@ atlas::FieldSet AtlasInterpolator::copySourceFieldHandles(
   return copiedSourceFieldSet;
 }
 
-atlas::FieldSet AtlasInterpolator::createTargetFields(
+atlas::FieldSet AtlasInterpolator::getTargetFields(
     const atlas::FunctionSpace& targetFunctionSpace,
+    const MaskKey& mask,
     const atlas::FieldSet& sourceFieldSet) const {
-  Log::trace() << classname() + "::createTargetFields start" << std::endl;
-  util::Timer timer(classname(), "createTargetFields");
+  Log::trace() << classname() + "::getTargetFields start" << std::endl;
+  util::Timer timer(classname(), "getTargetFields");
 
   auto targetFieldSet = atlas::FieldSet{};
+  auto& fieldCache = targetFieldsCache_[mask];
 
   // Make new target fields which match source fields.
   for (const auto& sourceField : sourceFieldSet) {
-    auto targetField = targetFieldSet.add(
-        targetFunctionSpace.createField<double>(sourceField.metadata()));
+    const auto fieldName = sourceField.name();
+
+    auto& targetField = fieldCache[fieldName];
+
+    if (!targetField) {
+      // Create field in the target function space based on the source field's metadata.
+      targetField =
+          targetFunctionSpace.createField<double>(sourceField.metadata());
+    } else {
+      // Syncronise vector component metadata between source and target fields.
+      const auto sourceIsVectorComp =
+          sourceField.metadata().has("vector_component");
+      const auto targetIsVectorComp =
+          targetField.metadata().has("vector_component");
+
+      if (sourceIsVectorComp && !targetIsVectorComp) {
+        targetField.metadata().set(
+            "vector_component",
+            sourceField.metadata().getSubConfiguration("vector_component"));
+      } else if (!sourceIsVectorComp && targetIsVectorComp) {
+        targetField.metadata().remove("vector_component");
+      }
+    }
+
+    targetFieldSet.add(targetField);
   }
 
-  Log::trace() << classname() + "::createTargetFields done" << std::endl;
+  Log::trace() << classname() + "::getTargetFields done" << std::endl;
   return targetFieldSet;
 }
 
 void AtlasInterpolator::copyData(const atlas::FieldSet& targetFieldSet,
-                                 const std::vector<bool>& mask,
+                                 const MaskKey& mask,
                                  std::vector<double>& targetFieldVec) const {
   Log::trace() << classname() + "::copyData start" << std::endl;
   util::Timer timer(classname(), "copyData");
@@ -129,7 +154,7 @@ void AtlasInterpolator::copyData(const atlas::FieldSet& targetFieldSet,
 }
 
 void AtlasInterpolator::copyDataAD(
-    atlas::FieldSet& targetFieldSet, const std::vector<bool>& mask,
+    atlas::FieldSet& targetFieldSet, const MaskKey& mask,
     const std::vector<double>& targetFieldVec) const {
   Log::trace() << classname() + "::copyDataAD start" << std::endl;
   util::Timer timer(classname(), "copyDataAD");

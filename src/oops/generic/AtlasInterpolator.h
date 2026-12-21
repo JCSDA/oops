@@ -7,6 +7,7 @@
 #pragma once
 
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 #include "atlas/field/FieldSet.h"
@@ -41,39 +42,45 @@ class AtlasInterpolator : public atlasbase::Interpolator,
 
   /// \brief Interpolate Variables from source fields to target fields.
   void apply(const Variables& variables, const atlas::FieldSet& sourceFieldSet,
-             const std::vector<bool>& mask,
+             const MaskKey& mask,
              std::vector<double>& targetFieldsVec) const override;
 
   /// \brief Adjoint of interpolation from source to target fields.
   void applyAD(const Variables& variables, atlas::FieldSet& sourceFieldSet,
-               const std::vector<bool>& mask,
+               const MaskKey& mask,
                const std::vector<double>& targetFieldVec) const override;
 
  private:
   /// \brief Collect handles to source fields in Variables into a new FieldSet.
   atlas::FieldSet copySourceFieldHandles(
-      const Variables& variables, const atlas::FieldSet& sourceFields) const;
+      const Variables& variables, const atlas::FieldSet& sourceFieldSet) const;
 
   /// \brief Create target FieldSet to match source FieldSet.
-  atlas::FieldSet createTargetFields(
+  atlas::FieldSet getTargetFields(
       const atlas::FunctionSpace& targetFunctionSpace,
-      const atlas::FieldSet& sourceFields) const;
+      const MaskKey& mask,
+      const atlas::FieldSet& sourceFieldSet) const;
 
   /// \brief Copy interpolation target field set to target field vector.
   void copyData(const atlas::FieldSet& targetFieldSet,
-               const std::vector<bool>& mask,
-               std::vector<double>& targetFieldVec) const;
+                const MaskKey& mask,
+                std::vector<double>& targetFieldVec) const;
 
   /// \brief Copy target field vector to target field set.
   void copyDataAD(atlas::FieldSet& targetFieldSet,
-                 const std::vector<bool>& mask,
-                 const std::vector<double>& targetFieldVec) const;
+                  const MaskKey& mask,
+                  const std::vector<double>& targetFieldVec) const;
 
   /// \brief Print object information.
   void print(std::ostream& os) const override;
 
   // Lazily builds and caches atlas::Interpolation objects, keyed by mask.
   InterpolationCache interpolationCache_;
+
+  // Cache of target Fields keyed by mask, then string.
+  mutable std::unordered_map<MaskKey,
+                             std::unordered_map<std::string, atlas::Field>>
+      targetFieldsCache_{};
 };
 
 }  // namespace oops

@@ -15,7 +15,7 @@ namespace oops {
 /// \p locationMask.
 ///
 /// \p dataVector is resized to fit \p fieldSet and \p locationMask. The
-/// vector is laid out as [field][masked location][level], following
+/// vector is laid out as [field][full location index][level], following
 /// \p fieldSet's own field order and level counts.
 void fieldSetToVector(const std::vector<bool>& locationMask,
                      const atlas::FieldSet& fieldSet,
@@ -25,12 +25,11 @@ void fieldSetToVector(const std::vector<bool>& locationMask,
 /// \p locationMask.
 ///
 /// \p dataVector's size must already match \p fieldSet and \p locationMask,
-/// or eckit::BadValue is thrown. The vector is laid out as [field][masked
-/// location][level], following \p fieldSet's own field order and level
+/// or eckit::BadValue is thrown. The vector is laid out as [field][full
+/// location index][level], following \p fieldSet's own field order and level
 /// counts.
 void vectorToFieldSet(const std::vector<bool>& locationMask,
                      const std::vector<double>& dataVector,
                      atlas::FieldSet& fieldSet);
 
 }  // namespace oops
-
