@@ -26,6 +26,7 @@
 #include "oops/mpi/mpi.h"
 #include "oops/runs/Test.h"
 #include "oops/util/DateTime.h"
+#include "oops/util/FieldSetOperations.h"
 #include "oops/util/FunctionSpaceHelpers.h"
 #include "oops/util/Logger.h"
 #include "oops/util/ParallelFieldSetIO.h"
@@ -140,6 +141,112 @@ void testFieldSets() {
   EXPECT_EQUAL(fsets2(it, 1).norm(vars), 0.0);
 }
 // -----------------------------------------------------------------------------
+/// \brief Tests FieldSet3D::deepCopy: in place when the fields match and are not shared,
+///        by reallocation otherwise
+void testDeepCopy() {
+  const eckit::Configuration & config = TestEnvironment::config();
+  const auto & commGeom = oops::mpi::world();
+
+  atlas::Grid grid{};
+  atlas::grid::Partitioner partitioner{};
+  atlas::Mesh mesh{};
+  atlas::FunctionSpace functionspace{};
+  atlas::FieldSet fieldset{};
+  util::setupFunctionSpace(commGeom, config.getSubConfiguration("functionspace"), grid,
+                           partitioner, mesh, functionspace, fieldset);
+
+  const util::DateTime date(config.getString("date"));
+  std::vector<std::string> varnames(config.getStringVector("variables"));
+  std::vector<std::size_t> varSizes(config.getUnsignedVector("variable sizes"));
+  oops::Variables vars;
+  for (size_t ivar = 0; ivar < varnames.size(); ivar++) {
+    eckit::LocalConfiguration conf;
+    conf.set("levels", varSizes[ivar]);
+    vars.push_back(oops::Variable(varnames[ivar], conf));
+  }
+
+  oops::FieldSet3D source(date, commGeom);
+  source.randomInit(functionspace, vars);
+  source.fieldSet()[0].metadata().set("deep copy test", 1);
+  source.fieldSet().metadata().set("deep copy test", 2);
+
+  // Same fields, not shared: data copied into the existing arrays, metadata copied
+  oops::FieldSet3D target(date, commGeom);
+  target.init(functionspace, vars, 0.0);
+  std::vector<void *> storage;
+  for (auto & field : target.fieldSet()) {
+    storage.push_back(field.storage());
+  }
+  target.fieldSet()[0].metadata().set("target only", true);
+  source.fieldSet()[0].set_dirty(false);
+  target.fieldSet()[0].set_dirty(true);
+  target.deepCopy(source);
+  for (size_t jf = 0; jf < storage.size(); ++jf) {
+    EXPECT(target.fieldSet()[jf].storage() == storage[jf]);
+  }
+  EXPECT_EQUAL(target.fieldSet()[0].metadata().getInt("deep copy test"), 1);
+  EXPECT_EQUAL(target.fieldSet().metadata().getInt("deep copy test"), 2);
+  // The metadata are replaced as by a clone, so a key only the target had is dropped and the
+  // dirty flag is the source's.
+  EXPECT(!target.fieldSet()[0].metadata().has("target only"));
+  EXPECT(!target.fieldSet()[0].dirty());
+  target -= source;
+  EXPECT_EQUAL(target.norm(vars), 0.0);
+
+  // Fields shared with another FieldSet3D: reallocated, the other one is left untouched
+  oops::FieldSet3D shared(date, commGeom);
+  shared.init(functionspace, vars, 0.0);
+  oops::FieldSet3D alias(date, commGeom);
+  alias.shallowCopy(shared);
+  shared.deepCopy(source);
+  EXPECT(shared.fieldSet()[0].storage() != alias.fieldSet()[0].storage());
+  EXPECT_EQUAL(alias.norm(vars), 0.0);
+  shared -= source;
+  EXPECT_EQUAL(shared.norm(vars), 0.0);
+
+  // FieldSet held through another atlas::FieldSet handle: reallocated, the handle is left
+  // untouched
+  oops::FieldSet3D handled(date, commGeom);
+  handled.init(functionspace, vars, 0.0);
+  atlas::FieldSet handle = handled.fieldSet();
+  handled.deepCopy(source);
+  EXPECT(handled.fieldSet()[0].storage() != handle[0].storage());
+  EXPECT_EQUAL(util::normFieldSet(handle, vars.variables(), commGeom), 0.0);
+
+  // A single field shared with another FieldSet3D: reallocated, the shared field is left
+  // untouched
+  oops::FieldSet3D partial(date, commGeom);
+  partial.init(functionspace, vars, 0.0);
+  oops::FieldSet3D partialAlias(date, commGeom);
+  partialAlias.add(partial.fieldSet()[1]);
+  partial.deepCopy(source);
+  EXPECT(partial.fieldSet()[1].storage() != partialAlias.fieldSet()[0].storage());
+  EXPECT_EQUAL(partialAlias.norm(partialAlias.variables()), 0.0);
+
+  // Different variables: the target takes the source's fields
+  oops::Variables firstVar;
+  firstVar.push_back(vars[0]);
+  oops::FieldSet3D other(date, commGeom);
+  other.init(functionspace, firstVar, 0.0);
+  other.deepCopy(source);
+  EXPECT(other.variables() == source.variables());
+  other -= source;
+  EXPECT_EQUAL(other.norm(vars), 0.0);
+
+  // Copy onto itself
+  oops::FieldSet3D self(source);
+  std::vector<void *> selfStorage;
+  for (auto & field : self.fieldSet()) {
+    selfStorage.push_back(field.storage());
+  }
+  self.deepCopy(self);
+  for (size_t jf = 0; jf < selfStorage.size(); ++jf) {
+    EXPECT(self.fieldSet()[jf].storage() == selfStorage[jf]);
+  }
+  self -= source;
+  EXPECT_EQUAL(self.norm(vars), 0.0);
+}
+// -----------------------------------------------------------------------------
 
 class FieldSets : public oops::Test {
  public:
@@ -154,6 +261,8 @@ class FieldSets : public oops::Test {
 
     ts.emplace_back(CASE("base/FieldSets/testFieldSets")
       { testFieldSets(); });
+    ts.emplace_back(CASE("base/FieldSets/testDeepCopy")
+      { testDeepCopy(); });
   }
 
   void clear() const override {}

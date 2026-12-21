@@ -49,7 +49,10 @@ class FieldSet3D : public util::Serializable,
   /// @brief Initialize atlas::FieldSet only, consistency check for valid time
   void allocateOnly(const atlas::FieldSet &);
   void allocateOnly(const FieldSet3D & other);
-  /// @brief Initialize atlas::FieldSet with a deep copy, consistency check for valid time
+  /// @brief Initialize atlas::FieldSet with a deep copy, consistency check for valid time.
+  /// When this FieldSet3D already holds the same fields (names, order, data types, shapes and
+  /// function spaces) and no other atlas handle refers to them, the data and metadata are
+  /// copied into the existing fields instead of reallocating them.
   void deepCopy(const atlas::FieldSet &);
   void deepCopy(const FieldSet3D & other);
   /// @brief Initialize atlas::FieldSet with a shallow copy, consistency check for valid time

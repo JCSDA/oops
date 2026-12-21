@@ -127,8 +127,47 @@ void FieldSet3D::allocateOnly(const FieldSet3D & otherFset) {
 
 // -----------------------------------------------------------------------------
 
+namespace {
+
+// True if fset holds the same fields as otherFset (names, order, data types, shapes and
+// function spaces) and no other atlas handle refers to fset or its fields, so that copying the
+// data and metadata into fset's fields is equivalent to replacing fset by a clone of otherFset.
+bool canCopyInPlace(const atlas::FieldSet & fset, const atlas::FieldSet & otherFset) {
+  if (fset.size() != otherFset.size() || fset.owners() != 1) {
+    return false;
+  }
+  for (atlas::idx_t jj = 0; jj < fset.size(); ++jj) {
+    const atlas::Field & field = fset[jj];
+    const atlas::Field & otherField = otherFset[jj];
+    if (field.owners() != 1 || field.name() != otherField.name()
+        || field.datatype() != otherField.datatype() || field.shape() != otherField.shape()
+        || field.functionspace().get() != otherField.functionspace().get()) {
+      return false;
+    }
+  }
+  return true;
+}
+
+}  // namespace
+
+// -----------------------------------------------------------------------------
+
 void FieldSet3D::deepCopy(const atlas::FieldSet & otherFset) {
-  fset_ = otherFset.clone();
+  if (fset_.get() == otherFset.get()) {
+    return;
+  }
+  // Copying into the existing arrays avoids freeing and reallocating every array
+  if (canCopyInPlace(fset_, otherFset)) {
+    for (atlas::idx_t jj = 0; jj < fset_.size(); ++jj) {
+      atlas::Field & field = fset_[jj];
+      const atlas::Field & otherField = otherFset[jj];
+      field.array().copy(otherField.array());
+      field.metadata() = otherField.metadata();
+    }
+    fset_.metadata() = otherFset.metadata();
+  } else {
+    fset_ = otherFset.clone();
+  }
 }
 
 // -----------------------------------------------------------------------------
