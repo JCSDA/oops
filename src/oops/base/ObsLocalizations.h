@@ -45,6 +45,8 @@ class ObsLocalizations : public util::Printable,
   double computeLocalization(const eckit::geometry::Point3 & point1,
                              const eckit::geometry::Point3 & point2) const;
 
+  bool isNull() const;
+
  private:
   void print(std::ostream &) const;
   std::vector< std::vector<std::unique_ptr<ObsLocalization_> >> local_;
@@ -99,6 +101,20 @@ double ObsLocalizations<MODEL, OBS>::computeLocalization(
     }
   }
   return localization;
+}
+
+// -----------------------------------------------------------------------------
+
+template <typename MODEL, typename OBS>
+bool ObsLocalizations<MODEL, OBS>::isNull() const {
+  // Check if this ObsLocalizations is a no-op (i.e. it will always return
+  // localization weights of 1 because there are no localizations configured)
+
+  for (size_t jj = 0; jj < local_.size(); ++jj) {
+    if (local_[jj].size() > 0) return false;
+  }
+
+  return true;
 }
 
 // -----------------------------------------------------------------------------

@@ -108,6 +108,14 @@ class DeterministicLETKF : public LocalEnsembleSolver<MODEL, OBS> {
                               const Eigen::SparseMatrix<float> & includedProjection,
                               const bool computeMeanWeights);
 
+  /// Computes localised YbRinv and YbRinvYbpI and applies cross-validation
+  /// \param[in] local_omb_vec       Observation departures (nlocalobs)
+  /// \param[in] Yb                  Ensemble perturbations (nens, nlocalobs)
+  /// \param[in]  R                  Observation error covariances (nlocalobs, nlocalobs)
+  void computeWeightsWithCrossValidation(const Eigen::VectorXd & local_omb_vec,
+                      const Eigen::MatrixXf & Yb,
+                      const ObsErrors_ & R);
+
   /// Computes localised YbRinv and YbRinvYbpI
   /// \param[in]  local_Yb_mat_f     Localised ensemble perturbations (nens, nlocalobs)
   /// \param[in]  R                  Observation error covariances (nlocalobs, nlocalobs)
@@ -130,6 +138,9 @@ class DeterministicLETKF : public LocalEnsembleSolver<MODEL, OBS> {
   const size_t nens_;   // ensemble size
   bool fortranETKF_;
   const bool useSVD_;
+  bool noLocalization_;
+  bool weightsComputed_ = false;
+  Eigen::MatrixXf local_Yb_mat_f_;
 };
 
 // -----------------------------------------------------------------------------
@@ -167,20 +178,16 @@ DeterministicLETKF<MODEL, OBS>::DeterministicLETKF(ObsSpaces_ & obspaces,
                  << std::endl;
   }
 
+  this->noLocalization_ = this->obsloc().isNull();
+
   Log::trace() << "DeterministicLETKF<MODEL, OBS>::create done" << std::endl;
 }
 
-// -----------------------------------------------------------------------------
-
 template <typename MODEL, typename OBS>
-void DeterministicLETKF<MODEL, OBS>::measurementUpdate(const Eigen::VectorXd & local_omb_vec,
-                                                       const ObsErrors_ & R,
-                                                       const Departures_ & locvector,
-                                                       const IncrementSet_ & bkg_pert,
-                                                       const GeometryIterator_ & i,
-                                                       IncrementSet_ & ana_pert) {
-  const Eigen::MatrixXf local_Yb_mat_f = (this->Yb_)->packEigen(locvector);
-  if (this->doCrossValidation) {
+void DeterministicLETKF<MODEL, OBS>::computeWeightsWithCrossValidation(
+                 const Eigen::VectorXd & local_omb_vec,
+                 const Eigen::MatrixXf & local_Yb_mat_f,
+                 const ObsErrors_ & R) {
     this->Wa_.setZero();
     const std::tuple<Eigen::MatrixXf, Eigen::MatrixXf>
     ETKFCoreMatrices = this->computeYbRinvMatrices(local_Yb_mat_f, R);
@@ -195,10 +202,29 @@ void DeterministicLETKF<MODEL, OBS>::measurementUpdate(const Eigen::VectorXd & l
       const Eigen::SparseMatrix<float> & includedProjection = std::get<1>(projectionMatrices);
       this->computeWeights(local_omb_vec, local_Yb_mat_f, YbRinvYbpI, YbRinv, R,
                            excludedProjection, includedProjection, (isubens == 0));
-      }
-  } else {
-    this->computeWeights(local_omb_vec, local_Yb_mat_f, R);
+    }
+}
+
+// -----------------------------------------------------------------------------
+
+template <typename MODEL, typename OBS>
+void DeterministicLETKF<MODEL, OBS>::measurementUpdate(const Eigen::VectorXd & local_omb_vec,
+                                                       const ObsErrors_ & R,
+                                                       const Departures_ & locvector,
+                                                       const IncrementSet_ & bkg_pert,
+                                                       const GeometryIterator_ & i,
+                                                       IncrementSet_ & ana_pert) {
+  if ( !this->noLocalization_ || !this->weightsComputed_ ) {
+    local_Yb_mat_f_ = (this->Yb_)->packEigen(locvector);
+    if (this->doCrossValidation) {
+      this->computeWeightsWithCrossValidation(local_omb_vec, local_Yb_mat_f_, R);
+    } else {
+      this->computeWeights(local_omb_vec, local_Yb_mat_f_, R);
+    }
+
+    this->weightsComputed_ = true;
   }
+
   this->applyWeights(bkg_pert, ana_pert, i);
 
   // Calculate the DFS
@@ -207,7 +233,7 @@ void DeterministicLETKF<MODEL, OBS>::measurementUpdate(const Eigen::VectorXd & l
 
     this->dfsCalculator_->accumulate(this->omb_,
                                      locvector,
-                                     local_Yb_mat_f,
+                                     local_Yb_mat_f_,
                                      this->Wa_,
                                      local_invVarR_vec);
   }
