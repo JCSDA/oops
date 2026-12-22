@@ -45,13 +45,13 @@ static inline void check_nc_code(const int return_code) {
   }
 }
 
-void writerForPressures(const atlas::FieldSet & fset,
-                        const Variables & vars,
-                        const std::vector<double> & pressureLevels,
-                        const std::string & filepathprefix,
-                        const bool writeDoubles,
-                        const std::vector<double> & lats,
-                        const std::vector<double> & lons) {
+inline void writerForPressures(const atlas::FieldSet & fset,
+                               const Variables & vars,
+                               const std::vector<double> & pressureLevels,
+                               const std::string & filepathprefix,
+                               const bool writeDoubles,
+                               const std::vector<double> & lats,
+                               const std::vector<double> & lons) {
   // Get sizes
   const size_t nlats = lats.size();
   const size_t nlons = lons.size();
@@ -133,14 +133,14 @@ void writerForPressures(const atlas::FieldSet & fset,
   check_nc_code(nc_close(ncid));
 }
 
-void writerForLevels(const atlas::FieldSet & fset,
-                     const Variables & vars,
-                     const std::optional<std::vector<size_t>> & modelLevels,
-                     const std::unordered_map<Variable, bool> isSurfaceVar,
-                     const std::string & filepathprefix,
-                     const bool writeDoubles,
-                     const std::vector<double> & lats,
-                     const std::vector<double> & lons) {
+inline void writerForLevels(const atlas::FieldSet & fset,
+                            const Variables & vars,
+                            const std::optional<std::vector<size_t>> & modelLevels,
+                            const std::unordered_map<Variable, bool> isSurfaceVar,
+                            const std::string & filepathprefix,
+                            const bool writeDoubles,
+                            const std::vector<double> & lats,
+                            const std::vector<double> & lons) {
   // Check if FieldSet has surface or upper-air fields.
   // Note we can't use the number of levels from the FieldSet's Fields, because those have been
   // trimmed to the output levels, which could be 1 level even for an upper-air field.
@@ -258,9 +258,9 @@ void writerForLevels(const atlas::FieldSet & fset,
   check_nc_code(nc_close(ncid));
 }
 
-std::vector<size_t> mergeLevels(const std::optional<std::vector<size_t>> modelLevels,
-                                const bool bottomLevel, const bool modelLevelsAreTopDown,
-                                const size_t nModelLevels) {
+inline std::vector<size_t> mergeLevels(const std::optional<std::vector<size_t>> modelLevels,
+                                       const bool bottomLevel, const bool modelLevelsAreTopDown,
+                                       const size_t nModelLevels) {
   const size_t levelBottomIndex = (modelLevelsAreTopDown ? nModelLevels - 1 : 0);
   std::vector<size_t> result;
   if (!modelLevels) {

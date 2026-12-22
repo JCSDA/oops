@@ -9,9 +9,12 @@
 
 #include "oops/base/LinearModelBase.h"
 #include "oops/base/ModelBase.h"
+#include "oops/base/ModelSpaceCovarianceBase.h"
+#include "oops/interface/ErrorCovariance.h"
 #include "oops/interface/LinearModel.h"
 #include "oops/interface/Model.h"
 
+#include "model/ErrorCovarianceQG.h"
 #include "model/ModelQG.h"
 #include "model/QgTraits.h"
 #include "model/TlmQG.h"
@@ -25,6 +28,11 @@ void QgTraits::registerModels() {
 void QgTraits::registerLinearModels() {
   static oops::LinearModelMaker<QgTraits, oops::interface::LinearModel<QgTraits, TlmQG> >
       makerTlmQG_("QgTLM");
+}
+
+void QgTraits::registerCovariances() {
+  static oops::CovarMaker<QgTraits, oops::ErrorCovariance<QgTraits, ErrorCovarianceQG> >
+      makerQgError_("QgError");
 }
 
 }  // namespace qg

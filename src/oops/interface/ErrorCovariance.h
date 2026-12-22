@@ -47,12 +47,11 @@ namespace oops {
  *  which can be a model specific one or a generic one.
  */
 
-template <typename MODEL>
+template <typename MODEL, typename IMPL>
 class ErrorCovariance : public oops::ModelSpaceCovarianceBase<MODEL>,
                         public util::Printable,
-                        private util::ObjectCounter<ErrorCovariance<MODEL> >,
+                        private util::ObjectCounter<ErrorCovariance<MODEL, IMPL> >,
                         private boost::noncopyable {
-  typedef typename MODEL::Covariance Covariance_;
   typedef Geometry<MODEL>            Geometry_;
   typedef Increment4D<MODEL>         Increment4D_;
   typedef Increment<MODEL>           Increment_;
@@ -72,13 +71,13 @@ class ErrorCovariance : public oops::ModelSpaceCovarianceBase<MODEL>,
 
   void print(std::ostream &) const override;
 
-  std::unique_ptr<Covariance_> covariance_;
+  std::unique_ptr<IMPL> covariance_;
 };
 
 // -----------------------------------------------------------------------------
 
-template<typename MODEL>
-ErrorCovariance<MODEL>::ErrorCovariance(const Geometry_ & resol, const Variables & vars,
+template<typename MODEL, typename IMPL>
+ErrorCovariance<MODEL, IMPL>::ErrorCovariance(const Geometry_ & resol, const Variables & vars,
                                         const eckit::Configuration & conf,
                                         const State_ & xb, const State_ & fg)
   : ModelSpaceCovarianceBase<MODEL>(resol, conf, xb, fg), covariance_()
@@ -86,7 +85,7 @@ ErrorCovariance<MODEL>::ErrorCovariance(const Geometry_ & resol, const Variables
   Log::trace() << "ErrorCovariance<MODEL>::ErrorCovariance starting" << std::endl;
   util::Timer timer(classname(), "ErrorCovariance");
   size_t init = eckit::system::ResourceUsage().maxResidentSetSize();
-  covariance_.reset(new Covariance_(resol.geometry(), vars, conf, xb[0].state(), fg[0].state()));
+  covariance_.reset(new IMPL(resol.geometry(), vars, conf, xb[0].state(), fg[0].state()));
   size_t current = eckit::system::ResourceUsage().maxResidentSetSize();
   this->setObjectSize(current - init);
   Log::trace() << "ErrorCovariance<MODEL>::ErrorCovariance done" << std::endl;
@@ -94,8 +93,8 @@ ErrorCovariance<MODEL>::ErrorCovariance(const Geometry_ & resol, const Variables
 
 // -----------------------------------------------------------------------------
 
-template<typename MODEL>
-ErrorCovariance<MODEL>::~ErrorCovariance() {
+template<typename MODEL, typename IMPL>
+ErrorCovariance<MODEL, IMPL>::~ErrorCovariance() {
   Log::trace() << "ErrorCovariance<MODEL>::~ErrorCovariance starting" << std::endl;
   util::Timer timer(classname(), "~ErrorCovariance");
   covariance_.reset();
@@ -104,8 +103,8 @@ ErrorCovariance<MODEL>::~ErrorCovariance() {
 
 // -----------------------------------------------------------------------------
 
-template<typename MODEL>
-void ErrorCovariance<MODEL>::doRandomize(Increment4D_ & dx) const {
+template<typename MODEL, typename IMPL>
+void ErrorCovariance<MODEL, IMPL>::doRandomize(Increment4D_ & dx) const {
   Log::trace() << "ErrorCovariance<MODEL>::doRandomize starting" << std::endl;
   util::Timer timer(classname(), "doRandomize");
   covariance_->randomize(dx[0].increment());
@@ -114,8 +113,9 @@ void ErrorCovariance<MODEL>::doRandomize(Increment4D_ & dx) const {
 
 // -----------------------------------------------------------------------------
 
-template<typename MODEL>
-void ErrorCovariance<MODEL>::doMultiply(const Increment4D_ & dx_in, Increment4D_ & dx_out) const {
+template<typename MODEL, typename IMPL>
+void ErrorCovariance<MODEL, IMPL>::doMultiply(const Increment4D_ & dx_in,
+                                              Increment4D_ & dx_out) const {
   Log::trace() << "ErrorCovariance<MODEL>::doMultiply starting" << std::endl;
   util::Timer timer(classname(), "doMultiply");
   const std::vector<util::DateTime> times(dx_in.validTimes());
@@ -147,8 +147,9 @@ void ErrorCovariance<MODEL>::doMultiply(const Increment4D_ & dx_in, Increment4D_
 
 // -----------------------------------------------------------------------------
 
-template<typename MODEL>
-void ErrorCovariance<MODEL>::doInverseMultiply(const Increment4D_ & dx1, Increment4D_ & dx2) const {
+template<typename MODEL, typename IMPL>
+void ErrorCovariance<MODEL, IMPL>::doInverseMultiply(const Increment4D_ & dx1,
+                                                     Increment4D_ & dx2) const {
   Log::trace() << "ErrorCovariance<MODEL>::doInverseMultiply starting" << std::endl;
   util::Timer timer(classname(), "doInverseMultiply");
   covariance_->inverseMultiply(dx1[0].increment(), dx2[0].increment());
@@ -157,8 +158,8 @@ void ErrorCovariance<MODEL>::doInverseMultiply(const Increment4D_ & dx1, Increme
 
 // -----------------------------------------------------------------------------
 
-template<typename MODEL>
-void ErrorCovariance<MODEL>::print(std::ostream & os) const {
+template<typename MODEL, typename IMPL>
+void ErrorCovariance<MODEL, IMPL>::print(std::ostream & os) const {
   Log::trace() << "ErrorCovariance<MODEL>::print starting" << std::endl;
   util::Timer timer(classname(), "print");
   os << *covariance_;

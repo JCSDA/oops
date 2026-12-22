@@ -13,7 +13,6 @@
 
 #include <string>
 
-#include "lorenz95/ErrorCovarianceL95.h"
 #include "lorenz95/IdChangeVariable.h"
 #include "lorenz95/IdChangeVarTLADL95.h"
 #include "lorenz95/IncrementL95.h"
@@ -33,15 +32,12 @@ namespace lorenz95 {
 
 struct L95Traits {
   static std::string name() {return "Lorenz 95";}
-  static std::string nameCovar() {return "L95Error";}
-  static std::string nameCovar4D() {return "L95Error";}
 
   typedef lorenz95::Resolution             Geometry;
   typedef lorenz95::Iterator               GeometryIterator;
 
   typedef lorenz95::StateL95               State;
   typedef lorenz95::IncrementL95           Increment;
-  typedef lorenz95::ErrorCovarianceL95     Covariance;
   typedef lorenz95::LocalizationMatrixL95  Localization;
   typedef lorenz95::InterpolatorL95        LocalInterpolator;
 
@@ -60,6 +56,7 @@ struct L95Traits {
 
   static void registerModels();
   static void registerLinearModels();
+  static void registerCovariances();
   static void registerNorms() {}
 };
 

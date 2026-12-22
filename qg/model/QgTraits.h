@@ -15,7 +15,6 @@
 
 #include "model/ChangeVarQG.h"
 #include "model/ChangeVarTLADQG.h"
-#include "model/ErrorCovarianceQG.h"
 #include "model/GeometryQG.h"
 #include "model/GeometryQGIterator.h"
 #include "model/IncrementQG.h"
@@ -32,8 +31,6 @@ namespace qg {
 
 struct QgTraits {
   static std::string name() {return "QG";}
-  static std::string nameCovar() {return "QgError";}
-  static std::string nameCovar4D() {return "QgError";}
 
   typedef qg::GeometryQG            Geometry;
 
@@ -44,7 +41,6 @@ struct QgTraits {
 
   typedef qg::StateQG               State;
   typedef qg::IncrementQG           Increment;
-  typedef qg::ErrorCovarianceQG     Covariance;
   typedef qg::InterpolatorQG        LocalInterpolator;
   typedef qg::LocalizationMatrixQG  Localization;
 
@@ -57,6 +53,7 @@ struct QgTraits {
 
   static void registerModels();
   static void registerLinearModels();
+  static void registerCovariances();
   static void registerNorms() {}
 };
 

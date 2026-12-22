@@ -104,7 +104,7 @@ class CovarianceFactory {
                                                   const eckit::Configuration &,
                                                   const State4D_ &, const State4D_ &);
 
-  virtual ~CovarianceFactory() = default;
+  virtual ~CovarianceFactory() {getMakers().erase(name_);}
 
  protected:
   explicit CovarianceFactory(const std::string &);
@@ -118,6 +118,8 @@ class CovarianceFactory {
     static std::map < std::string, CovarianceFactory<MODEL> * > makers_;
     return makers_;
   }
+
+  std::string name_;
 };
 
 // -----------------------------------------------------------------------------
@@ -127,19 +129,21 @@ class CovarMaker : public CovarianceFactory<MODEL> {
   typedef Geometry<MODEL> Geometry_;
   typedef State4D<MODEL>  State4D_;
 
-  virtual ModelSpaceCovarianceBase<MODEL> * make(const Geometry_ & resol, const Variables & vars,
-                                                 const eckit::Configuration & conf,
-                                                 const State4D_ & xb, const State4D_ & fg) {
-    return new COVAR(resol, vars, conf, xb, fg);
-  }
  public:
   explicit CovarMaker(const std::string & name) : CovarianceFactory<MODEL>(name) {}
+
+ private:
+  ModelSpaceCovarianceBase<MODEL> * make(const Geometry_ & resol, const Variables & vars,
+                                         const eckit::Configuration & conf,
+                                         const State4D_ & xb, const State4D_ & fg) override {
+    return new COVAR(resol, vars, conf, xb, fg);
+  }
 };
 
 // =============================================================================
 
 template <typename MODEL>
-CovarianceFactory<MODEL>::CovarianceFactory(const std::string & name) {
+CovarianceFactory<MODEL>::CovarianceFactory(const std::string & name) : name_(name) {
   if (getMakers().find(name) != getMakers().end()) {
     Log::error() << name << " already registered in covariance factory." << std::endl;
     ABORT("Element already registered in CovarianceFactory.");

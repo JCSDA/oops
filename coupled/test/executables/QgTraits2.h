@@ -27,6 +27,8 @@
 
 #include "oops/base/LinearModelBase.h"
 #include "oops/base/ModelBase.h"
+#include "oops/base/ModelSpaceCovarianceBase.h"
+#include "oops/interface/ErrorCovariance.h"
 #include "oops/interface/LinearModel.h"
 #include "oops/interface/Model.h"
 
@@ -36,8 +38,6 @@ namespace qg {
 // coupled applications
 struct QgTraits2 {
   static std::string name() {return "QG 2";}
-  static std::string nameCovar() {return "QgErrorId";}
-  static std::string nameCovar4D() {return "QgErrorId";}
 
   typedef qg::GeometryQG            Geometry;
 
@@ -48,7 +48,6 @@ struct QgTraits2 {
 
   typedef qg::StateQG               State;
   typedef qg::IncrementQG           Increment;
-  typedef qg::ErrorCovarianceIdQG   Covariance;
   typedef qg::InterpolatorQG        LocalInterpolator;
 
   typedef qg::ModelBias             ModelAuxControl;
@@ -64,6 +63,11 @@ struct QgTraits2 {
   static void registerLinearModels() {
     static oops::LinearModelMaker<QgTraits2, oops::interface::LinearModel<QgTraits2, TlmQG> >
         makerTlmQG2_("QgTLM");
+  }
+
+  static void registerCovariances() {
+    static oops::CovarMaker<QgTraits2, oops::ErrorCovariance<QgTraits2, ErrorCovarianceIdQG> >
+        makerQgErrorId_("QgErrorId");
   }
 };
 

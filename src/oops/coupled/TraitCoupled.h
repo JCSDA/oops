@@ -13,7 +13,6 @@
 #include "oops/base/LinearModelBase.h"
 #include "oops/base/ModelBase.h"
 #include "oops/coupled/AuxCoupledModel.h"
-#include "oops/coupled/ErrorCovarianceCoupled.h"
 #include "oops/coupled/GeometryCoupled.h"
 #include "oops/coupled/IncrementCoupled.h"
 #include "oops/coupled/LinearModelCoupled.h"
@@ -33,8 +32,6 @@ template <typename MODEL1, typename MODEL2>
 struct TraitCoupled {
  public:
   static std::string name() {return "Coupled";}
-  static std::string nameCovar() {return "Coupled";}
-  static std::string nameCovar4D() {return "Coupled";}
 
   typedef GeometryCoupled<MODEL1, MODEL2>           Geometry;
   typedef IncrementCoupled<MODEL1, MODEL2>          Increment;
@@ -44,7 +41,6 @@ struct TraitCoupled {
   typedef ModelAuxIncrementCoupled<MODEL1, MODEL2>  ModelAuxIncrement;
   typedef ModelAuxCovarianceCoupled<MODEL1, MODEL2> ModelAuxCovariance;
   typedef LinearVariableChangeCoupled<MODEL1, MODEL2> LinearVariableChange;
-  typedef ErrorCovarianceCoupled<MODEL1, MODEL2>    Covariance;
   typedef ModelDataCoupled<MODEL1, MODEL2>          ModelData;
 
   static void registerModels() {
@@ -57,6 +53,8 @@ struct TraitCoupled {
     typedef interface::LinearModel<TraitCoupled, LinearModelCoupled_> LinearModelInterface_;
     static LinearModelMaker<TraitCoupled, LinearModelInterface_> makerTlmCouple_("Coupled");
   }
+
+  static void registerCovariances() {}
 
   static void registerNorms() {}
 };
