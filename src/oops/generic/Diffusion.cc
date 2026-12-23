@@ -6,38 +6,26 @@
  */
 #include <algorithm>
 #include <cmath>
+#include <memory>
 #include <set>
+#include <string>
 #include <utility>
 #include <vector>
 
 #include "atlas/mesh/actions/BuildCellCentres.h"
 #include "atlas/mesh/actions/BuildEdges.h"
 #include "atlas/mesh/actions/BuildXYZField.h"
+#include "eckit/config/LocalConfiguration.h"
+#include "eckit/exception/Exceptions.h"
 
 #include "oops/base/GeometryData.h"
 #include "oops/generic/Diffusion.h"
+#include "oops/generic/DiffusionInternal.h"
 #include "oops/util/abor1_cpp.h"
 #include "oops/util/Logger.h"
 #include "oops/util/Timer.h"
 
 namespace oops {
-
-// --------------------------------------------------------------------------------------
-
-// derived grid geometry. This struct is initialized at Diffusion constructor time,
-// is independent of the desired diffusion scales, and can be copied in the
-// Diffusion copy constructor. The way it is initialized depends on the type of
-// atlas function space being used.
-struct Diffusion::DerivedGeom {
-  atlas::Field inv_area;  // Inverse of grid area
-  atlas::Field inv_area_sqrt;  // Square root of inv_area
-  struct EdgeGeom {
-    size_t nodeA, nodeB;  // The two atlas nodes that this edge connects.
-    double edgeLength;  // length between 2 atlas mesh nodes (i.e. between two model grid centers)
-    double aspectRatio;  // control-volume face length (between cell centers) / edgeLength
-  };
-  std::vector<EdgeGeom> edgeGeom;
-};
 
 // --------------------------------------------------------------------------------------
 
@@ -89,7 +77,7 @@ std::unique_ptr<Diffusion::DerivedGeom> calculateDerivedGeom_NodeColumns(
     // our model grid cell) For each pair of connecting nodes we need to calculate
     // the length of the edge connecting two nodes (easy) and the length of the
     // model grid box side that crosses this edge (not as easy).
-    // ----------------------------------------------------------------------------------------------
+    // --------------------------------------------------------------------------------------
 
     // get the fields we'll need later
     const auto ghost = atlas::array::make_view<int, 1>(mesh.nodes().ghost());
@@ -419,13 +407,128 @@ Diffusion::Diffusion(const GeometryData & geometryData,
 
 // --------------------------------------------------------------------------------------
 
+namespace {
+
+// The configuration of setParameters: one optional section per direction, each selecting
+// its scheme with `method`.
+class DiffusionParameters : public Parameters {
+  OOPS_CONCRETE_PARAMETERS(DiffusionParameters, Parameters)
+ public:
+  Parameter<eckit::LocalConfiguration> horizontal{"horizontal", eckit::LocalConfiguration(), this};
+  Parameter<eckit::LocalConfiguration> vertical{"vertical", eckit::LocalConfiguration(), this};
+};
+
+// The scheme of `direction` ("horizontal" or "vertical") that the section's `method` selects,
+// for `scales` (null: the section is only checked). Throws eckit::BadParameter for an unknown
+// method.
+std::shared_ptr<const detail::DiffusionScheme> selectScheme(
+    const std::string & direction, const eckit::Configuration & section,
+    const GeometryData & geom, const std::shared_ptr<const Diffusion::DerivedGeom> & derivedGeom,
+    const atlas::Field * scales) {
+  const bool hz = direction == "horizontal";
+  const std::string method = section.getString("method", "explicit");
+
+  // two methods only, so plain ifs rather than a factory
+  if (method == "explicit") {
+    return hz ? detail::hzExplicitScheme(section, geom, derivedGeom, scales)
+              : detail::vtExplicitScheme(section, geom, derivedGeom, scales);
+  }
+  if (method == "implicit" && !hz) {
+    return detail::vtImplicitScheme(section, geom, derivedGeom, scales);
+  }
+  throw eckit::BadParameter("Diffusion: unknown " + direction + " method '" + method
+                            + (hz ? "' (known: explicit)" : "' (known: explicit, implicit)"),
+                            Here());
+}
+
+// Whether a mode includes each direction.
+bool horizontalIn(const Diffusion::Mode mode) {
+  return mode == Diffusion::Mode::HorizontalOnly || mode == Diffusion::Mode::Split3D;
+}
+bool verticalIn(const Diffusion::Mode mode) {
+  return mode == Diffusion::Mode::VerticalOnly || mode == Diffusion::Mode::Split3D;
+}
+
+// Applies the horizontal scheme to each field of fset. If its coefficients are the same on every
+// level, fields are packed into batches of up to hz.batchLevels() levels, so one halo exchange
+// serves the whole batch (fewer, larger halo exchanges).
+template <typename Apply>
+void applyHorizontalBatched(const detail::DiffusionScheme & hz, const atlas::FunctionSpace & fs,
+                            atlas::FieldSet & fset, const Apply & apply) {
+  const atlas::idx_t batchLevels = hz.batchLevels();
+  // nothing to batch: per-level coefficients, or a single field
+  if (!hz.levelsShared() || fset.size() < 2) {
+    for (atlas::Field & field : fset) apply(field);
+    return;
+  }
+
+  std::vector<atlas::Field> batch;  // fields waiting to be applied together
+  atlas::idx_t nlev = 0;            // their total levels
+
+  // apply the waiting fields: a single one directly, several packed as levels of one field
+  auto flush = [&]() {
+    if (batch.size() == 1) apply(batch[0]);
+    if (batch.size() > 1) {
+      atlas::Field packed = fs.createField<double>(atlas::option::levels(nlev));
+      auto vPacked = atlas::array::make_view<double, 2>(packed);
+      // copy the fields into (in) or out of the packed field, one after the other in levels
+      auto copy = [&](const bool in) {
+        atlas::idx_t offset = 0;
+        for (atlas::Field & field : batch) {
+          auto v = atlas::array::make_view<double, 2>(field);
+          ASSERT(v.shape(0) == vPacked.shape(0));
+          for (atlas::idx_t i = 0; i < v.shape(0); i++) {
+            for (atlas::idx_t level = 0; level < v.shape(1); level++) {
+              if (in) {
+                vPacked(i, offset + level) = v(i, level);
+              } else {
+                v(i, level) = vPacked(i, offset + level);
+              }
+            }
+          }
+          if (!in) field.set_dirty();  // halos of the result are not exchanged
+          offset += v.shape(1);
+        }
+      };
+      copy(true);
+      apply(packed);
+      copy(false);
+    }
+    batch.clear();
+    nlev = 0;
+  };
+
+  for (atlas::Field & field : fset) {
+    // a field as deep as a batch goes alone
+    if (field.shape(1) >= batchLevels) {
+      apply(field);
+      continue;
+    }
+    // start a new batch if this field would overfill the current one
+    if (nlev + field.shape(1) > batchLevels) flush();
+    batch.push_back(field);
+    nlev += field.shape(1);
+  }
+  flush();  // the last partial batch
+}
+
+}  // namespace
+
+// --------------------------------------------------------------------------------------
+
 void Diffusion::setParameters(const atlas::FieldSet & parameters,
-                              VerticalMethod vtMethod,
-                              int vtImplicitIterations) {
+                              const eckit::Configuration & config) {
   oops::Log::trace() << "Diffusion::setParameters start" << std::endl;
   util::Timer timer("oops::Diffusion", "setParameters");
 
-  vtMethod_ = vtMethod;
+  // Check the configuration, then build the schemes.
+  DiffusionParameters params;
+  params.validateAndDeserialize(config);
+  detail::checkKnownKeys(config, params, "the configuration");
+  const eckit::LocalConfiguration hzSection = params.horizontal.value();
+  const eckit::LocalConfiguration vtSection = params.vertical.value();
+  selectScheme("horizontal", hzSection, geom_, derivedGeom_, nullptr);
+  selectScheme("vertical", vtSection, geom_, derivedGeom_, nullptr);
 
   const std::string hzScales = "hzScales";
   const std::string vtScales = "vtScales";
@@ -434,193 +537,19 @@ void Diffusion::setParameters(const atlas::FieldSet & parameters,
 
   // sanity check
   if (!parameters.has(hzScales) && !parameters.has(vtScales)) {
-    util::abor1_cpp("Diffusion::setScales() neither 'hzScales' nor 'vtScales' was given.",
-      __FILE__, __LINE__);
+    throw eckit::BadParameter(
+        "Diffusion::setParameters: neither 'hzScales' nor 'vtScales' was given", Here());
   }
 
-  if (parameters.has(hzScales)) setParametersHzExplicit(parameters[hzScales]);
-  if (parameters.has(vtScales)) {
-    if (vtMethod_ == VerticalMethod::Explicit) {
-      setParametersVtExplicit(parameters[vtScales]);
-    } else {
-      setParametersVtImplicit(parameters[vtScales], vtImplicitIterations);
-    }
-  }
-  oops::Log::trace() << "Diffusion::setScales end" << std::endl;
-}
-
-// --------------------------------------------------------------------------------------
-
-// Horizontal diffusion parameters (scales in units of m)
-void Diffusion::setParametersHzExplicit(const atlas::Field & hzScales) {
-  const atlas::FunctionSpace & fs = geom_.functionSpace();
-  const std::vector<DerivedGeom::EdgeGeom> & edgeGeom = derivedGeom_->edgeGeom;
-
-  // calculate the actual min number of hz iterations, and the diffusion coefficients (khdt_)
-  const auto v_hzScales = atlas::array::make_view<double, 2>(hzScales);
-  const auto v_inv_area = atlas::array::make_view<double, 1>(derivedGeom_->inv_area);
-  const auto v_ghost = atlas::array::make_view<int, 1>(fs.ghost());
-  khdtLevels_ = v_hzScales.shape(1);
-  khdt_.resize(edgeGeom.size(), std::vector<double>(khdtLevels_));
-
-  // Per-node sum of s^2 * aspectRatio * inv_area over the node's edges, and the
-  // per-edge maximum, for the stability bound below.
-  std::vector<double> nodeSum(fs.size() * khdtLevels_, 0.0);
-  double minItr = 0;
-
-  for (size_t e = 0; e < khdt_.size(); e++) {
-    const auto nodeA = edgeGeom[e].nodeA;
-    const auto nodeB = edgeGeom[e].nodeB;
-    for (int level = 0; level < khdtLevels_; level++) {
-      if (v_hzScales(nodeA, level) == 0.0 || v_hzScales(nodeB, level) == 0.0 ||
-          v_inv_area(nodeA) == 0.0 || v_inv_area(nodeB) == 0.0) {
-        // one of the nodes is masked out or has no area, dont diffuse with it
-        khdt_[e][level] = 0.0;
-      } else {
-        // calculate diffusion coefficient (not taking into account the number of
-        // iterations.. yet)
-        const double s = (v_hzScales(nodeA, level) + v_hzScales(nodeB, level)) / 2.0;
-        khdt_[e][level] = s * s;
-
-        const double el = edgeGeom[e].edgeLength;
-        if (el <= 0) {
-          util::abor1_cpp("oops::Diffusion will not work with grids with degenerate points"
-                          " that are not masked out", __FILE__, __LINE__);
-        }
-        const double c = s * s * edgeGeom[e].aspectRatio;
-        nodeSum[nodeA * khdtLevels_ + level] += c * v_inv_area(nodeA);
-        nodeSum[nodeB * khdtLevels_ + level] += c * v_inv_area(nodeB);
-        minItr = std::max(2.0 * c * std::max(v_inv_area(nodeA), v_inv_area(nodeB)), minItr);
-      }
-    }
-  }
-
-  // Min iterations for explicit stability, the larger of two bounds on the per-step
-  // weights d_e = khdt_e * aspectRatio_e * inv_area_a of node a's edges:
-  //  - sum_e d_e <= 1 at every node: keeps all weights non-negative, so the step is
-  //    stable on any mesh (Gershgorin).
-  //  - d_e <= 1/4 on every edge (computed above): the classic 2D bound; damps the
-  //    grid-scale mode on anisotropic cells.
-  // Only owned nodes see all of their edges.
-  for (atlas::idx_t i = 0; i < fs.size(); i++) {
-    if (v_ghost(i)) continue;
-    for (int level = 0; level < khdtLevels_; level++) {
-      minItr = std::max(nodeSum[i * khdtLevels_ + level] / 2.0, minItr);
-    }
-  }
-  niterHz_ = std::ceil(minItr/2) * 2;  // make sure number of iterations is even
-  // get the global min number of iterations
-  geom_.comm().allReduceInPlace(niterHz_, eckit::mpi::Operation::MAX);
-
-  // TODO(Travis) do some error checking to make sure niterHz_ is not too big
-  oops::Log::info() << "Diffusion: horizontal iterations: " << niterHz_ << std::endl;
-
-  // adjust the above calculated diffusion coefficients by the final number of
-  // iterations
-  if (niterHz_ > 0) {
-    for (size_t e = 0; e < khdt_.size(); e++) {
-      for (int level = 0; level < khdtLevels_; level++) {
-        khdt_[e][level] *= 1.0 / (2.0 * niterHz_);
-      }
-    }
-  }
-}
-
-// --------------------------------------------------------------------------------------
-
-// Vertical diffusion parameters (scales in units of # of levels), explicit scheme
-void Diffusion::setParametersVtExplicit(const atlas::Field & vtScales) {
-  const atlas::FunctionSpace & fs = geom_.functionSpace();
-  const auto v_vtScales = atlas::array::make_view<double, 2>(vtScales);
-  const atlas::idx_t nIface = v_vtScales.shape(1) - 1;
-
-  // calculate the min number of vertical iterations, and the diffusion coefficients
-  double minItr = 0;
-  kvdt_ = fs.createField<double>(atlas::option::levels(nIface));
-  auto v_kvdt = atlas::array::make_view<double, 2>(kvdt_);
-  for (atlas::idx_t i = 0; i < kvdt_.shape(0); i++) {
-    for (atlas::idx_t level = 0; level < kvdt_.shape(1); level++) {
-      if (v_vtScales(i, level) == 0.0 || v_vtScales(i, level+1) == 0.0) {
-        // one of the nodes is masked out, don't diffuse with it.
-        v_kvdt(i, level) = 0.0;
-      } else {
-        // calculate the diffusion coefficient (not taking into account the number of
-        // iterations.. yet)
-        double s = (v_vtScales(i, level) + v_vtScales(i, level+1)) / 2;
-        v_kvdt(i, level) = s * s;
-
-        // calculate the minimum number of iterations needed to be computationally stable
-        // on this PE
-        minItr = std::max(2.0 * s * s, minItr);
-      }
-    }
-  }
-  niterVt_ = std::ceil(minItr/2) * 2;  // make sure number of iterations is even
-  // get the global min number of iterations
-  geom_.comm().allReduceInPlace(niterVt_, eckit::mpi::Operation::MAX);
-
-  // TODO(Travis) do some error checking to make sure niterVt_ is not too big
-  oops::Log::info() << "Diffusion: vertical iterations (explicit): " << niterVt_ << std::endl;
-
-  // adjust the above calculated diffusion coefficients by the final number of
-  // iterations
-  for (atlas::idx_t i = 0; i < kvdt_.shape(0); i++) {
-    for (atlas::idx_t lvl = 0; lvl < kvdt_.shape(1); lvl++) {
-      v_kvdt(i, lvl) *= 1.0 / (2.0 * niterVt_);
-    }
-  }
-}
-
-// --------------------------------------------------------------------------------------
-
-// Vertical diffusion parameters (scales in units of # of levels), implicit scheme
-void Diffusion::setParametersVtImplicit(const atlas::Field & vtScales,
-                                        int vtImplicitIterations) {
-  const atlas::FunctionSpace & fs = geom_.functionSpace();
-  const auto v_vtScales = atlas::array::make_view<double, 2>(vtScales);
-  const atlas::idx_t nz     = v_vtScales.shape(1);
-  const atlas::idx_t nIface = nz - 1;
-
-  // Implicit scheme: build (I - alpha*Laplacian) per column with Neumann BCs
-  // and pre-factorize as LDL^T. See jedi-docs for the Matern-M derivation and
-  // the alpha = s^2 / (2M - 3) formula linking user's length to Daley length.
-  if (vtImplicitIterations < 2 || vtImplicitIterations % 2 != 0) {
-    util::abor1_cpp("Diffusion: implicit vertical iterations must be an even integer >= 2",
-                    __FILE__, __LINE__);
-  }
-  niterVt_ = vtImplicitIterations;
-  const double invC = 1.0 / (2.0 * niterVt_ - 3.0);
-
-  vtImplicitD_       = fs.createField<double>(atlas::option::levels(nz));
-  vtImplicitSubDiag_ = fs.createField<double>(atlas::option::levels(nIface));
-  auto v_D = atlas::array::make_view<double, 2>(vtImplicitD_);
-  auto v_L = atlas::array::make_view<double, 2>(vtImplicitSubDiag_);
-
-  std::vector<double> alpha(nIface);
-  for (atlas::idx_t i = 0; i < v_vtScales.shape(0); i++) {
-    for (atlas::idx_t k = 0; k < nIface; k++) {
-      if (v_vtScales(i, k) == 0.0 || v_vtScales(i, k+1) == 0.0) {
-        alpha[k] = 0.0;  // masked points decouple
-      } else {
-        const double s = (v_vtScales(i, k) + v_vtScales(i, k+1)) / 2.0;
-        alpha[k] = s * s * invC;
-      }
-    }
-
-    v_D(i, 0) = (nIface > 0) ? 1.0 + alpha[0] : 1.0;
-    for (atlas::idx_t k = 1; k < nz; k++) {
-      const double a = -alpha[k-1];
-      const double dk_raw = (k < nz - 1)
-                            ? 1.0 + alpha[k-1] + alpha[k]
-                            : 1.0 + alpha[k-1];
-      const double Lk = a / v_D(i, k-1);
-      v_L(i, k-1) = Lk;
-      v_D(i, k)   = dk_raw - Lk * a;
-    }
-  }
-
-  oops::Log::info() << "Diffusion: vertical iterations (implicit): "
-                    << niterVt_ << std::endl;
+  const std::shared_ptr<const detail::DiffusionScheme> hz = selectScheme(
+      "horizontal", hzSection, geom_, derivedGeom_,
+      parameters.has(hzScales) ? &parameters[hzScales] : nullptr);
+  const std::shared_ptr<const detail::DiffusionScheme> vt = selectScheme(
+      "vertical", vtSection, geom_, derivedGeom_,
+      parameters.has(vtScales) ? &parameters[vtScales] : nullptr);
+  hz_ = hz;
+  vt_ = vt;
+  oops::Log::trace() << "Diffusion::setParameters end" << std::endl;
 }
 
 // --------------------------------------------------------------------------------------
@@ -629,29 +558,24 @@ void Diffusion::multiply(atlas::FieldSet &fset, Mode mode, bool symmetric) const
   oops::Log::trace() << "Diffusion::multiply start" << std::endl;
   util::Timer timer("oops::Diffusion", "multiply");
 
-  // We do not have the true 3D diffusion operator implemented (yet?)
-  // force user to use the split Hz/vt instead
-  if (mode == Mode::Joint3D) {
-    throw eckit::NotImplemented(
-      "Diffusion:multiply does not have \"HZVT_3D\" mode implemented, use \"HZVT_2D_1D instead.",
-      Here());
+  const detail::DiffusionScheme * hz = horizontalIn(mode) ? hz_.get() : nullptr;
+  const detail::DiffusionScheme * vt = verticalIn(mode) ? vt_.get() : nullptr;
+  // apply half the vertical diffusion iterations
+  if (vt) {
+    for (atlas::Field & field : fset) vt->multiplySqrt(field, symmetric);
   }
 
-  for (atlas::Field & field : fset) {
-    bool doVt = (mode == Mode::VerticalOnly || mode == Mode::Split3D) && niterVt_ > 0;
-    bool doHz = (mode == Mode::HorizontalOnly || mode == Mode::Split3D) && niterHz_ > 0;
+  // then all the horizontal diffusion iterations
+  if (hz) {
+    applyHorizontalBatched(*hz, geom_.functionSpace(), fset, [&](atlas::Field & field) {
+      hz->multiplySqrt(field, symmetric);
+      hz->multiplySqrt(field, symmetric);
+    });
+  }
 
-    // apply half the vertical diffusion iterations
-    if (doVt) multiplyVtSqrt(field);
-
-    // then all the horizontal diffusion iterations
-    if (doHz) {
-     multiplyHzExplicitSqrt(field, symmetric);
-     multiplyHzExplicitSqrt(field, symmetric);
-    }
-
-    // then the other half of the vertical diffusion iterations
-    if (doVt) multiplyVtSqrt(field);
+  // then the other half of the vertical diffusion iterations
+  if (vt) {
+    for (atlas::Field & field : fset) vt->multiplySqrt(field, symmetric);
   }
 
   oops::Log::trace() << "Diffusion::multiply end" << std::endl;
@@ -663,21 +587,15 @@ void Diffusion::multiplySqrt(atlas::FieldSet &fset, Mode mode) const {
   oops::Log::trace() << "Diffusion::multiplySqrt start" << std::endl;
   util::Timer timer("oops::Diffusion", "multiplySqrt");
 
-  // We do not have the true 3D diffusion operator implemented (yet?)
-  // force user to use the split Hz/vt instead
-  if (mode == Mode::Joint3D) {
-    throw eckit::NotImplemented(
-      "Diffusion:multiply does not have \"HZVT_3D\" mode implemented, use \"HZVT_2D_1D instead.",
-      Here());
+  // diffuse!
+  const detail::DiffusionScheme * hz = horizontalIn(mode) ? hz_.get() : nullptr;
+  const detail::DiffusionScheme * vt = verticalIn(mode) ? vt_.get() : nullptr;
+  if (hz) {
+    applyHorizontalBatched(*hz, geom_.functionSpace(), fset,
+                           [&](atlas::Field & field) {hz->multiplySqrt(field, true);});
   }
-
-  // for each field, diffuse!
-  for (atlas::Field & field : fset) {
-    bool doVt = (mode == Mode::VerticalOnly || mode == Mode::Split3D) && niterVt_ > 0;
-    bool doHz = (mode == Mode::HorizontalOnly || mode == Mode::Split3D) && niterHz_ > 0;
-
-    if (doHz) multiplyHzSqrt(field);
-    if (doVt) multiplyVtSqrt(field);
+  if (vt) {
+    for (atlas::Field & field : fset) vt->multiplySqrt(field, true);
   }
   oops::Log::trace() << "Diffusion::multiplySqrt end" << std::endl;
 }
@@ -688,173 +606,99 @@ void Diffusion::multiplySqrtAD(atlas::FieldSet &fset, Mode mode) const {
   oops::Log::trace() << "Diffusion::multiplySqrtAD start" << std::endl;
   util::Timer timer("oops::Diffusion", "multiplySqrtAD");
 
-  // We do not have the true 3D diffusion operator implemented (yet?)
-  // force user to use the split Hz/vt instead
-  if (mode == Mode::Joint3D) {
-    throw eckit::NotImplemented(
-      "Diffusion:multiply does not have \"HZVT_3D\" mode implemented, use \"HZVT_2D_1D instead.",
-      Here());
+  // diffuse! the self-adjoint halves of multiplySqrt, in reverse order
+  const detail::DiffusionScheme * hz = horizontalIn(mode) ? hz_.get() : nullptr;
+  const detail::DiffusionScheme * vt = verticalIn(mode) ? vt_.get() : nullptr;
+  if (vt) {
+    for (atlas::Field & field : fset) vt->multiplySqrt(field, true);
   }
-
-  // for each field, diffuse!
-  for (atlas::Field & field : fset) {
-    bool doVt = (mode == Mode::VerticalOnly || mode == Mode::Split3D) && niterVt_ > 0;
-    bool doHz = (mode == Mode::HorizontalOnly || mode == Mode::Split3D) && niterHz_ > 0;
-
-    // the self-adjoint halves of multiplySqrt, in reverse order
-    if (doVt) multiplyVtSqrt(field);
-    if (doHz) multiplyHzSqrt(field);
+  if (hz) {
+    applyHorizontalBatched(*hz, geom_.functionSpace(), fset,
+                           [&](atlas::Field & field) {hz->multiplySqrt(field, true);});
   }
   oops::Log::trace() << "Diffusion::multiplySqrtAD end" << std::endl;
 }
 
 // --------------------------------------------------------------------------------------
 
-void Diffusion::multiplyHzSqrt(atlas::Field & field) const {
-  multiplyHzExplicitSqrt(field, true);
+double Diffusion::inverseNoiseGain(Mode mode) const {
+  // The product of the active directions' gains; +infinity for one without an inverse.
+  double gain = 1.0;
+  if (verticalIn(mode) && vt_) gain *= vt_->inverseNoiseGain();
+  if (horizontalIn(mode) && hz_) gain *= hz_->inverseNoiseGain();
+  return gain;
 }
 
 // --------------------------------------------------------------------------------------
 
-// Levels have unit spacing, so the vertical schemes need no metric to be symmetric.
-void Diffusion::multiplyVtSqrt(atlas::Field & field) const {
-  if (vtMethod_ == VerticalMethod::Explicit) multiplyVtExplicitSqrt(field);
-  else                                       multiplyVtImplicitSqrt(field);
-}
+void Diffusion::inverseMultiply(atlas::FieldSet &fset, Mode mode, bool symmetric) const {
+  oops::Log::trace() << "Diffusion::inverseMultiply start" << std::endl;
+  util::Timer timer("oops::Diffusion", "inverseMultiply");
 
-// --------------------------------------------------------------------------------------
-// Each call applies L^{1/2} = (I - W^{-1} K)^{M/2}, W the cell areas and K the symmetric
-// edge stiffness (khdt and aspect ratio). L^{1/2} keeps constants and the area-weighted
-// integral but is not symmetric. With `symmetric` it applies
-// W^{1/2} L^{1/2} W^{-1/2} = (I - W^{-1/2} K W^{-1/2})^{M/2}, whose square
-// W^{1/2} (L W^{-1}) W^{1/2} is the Weaver & Courtier (2001) correlation L W^{-1} up to a
-// diagonal factor that normalization absorbs.
-void Diffusion::multiplyHzExplicitSqrt(atlas::Field & field, bool symmetric) const {
-  const atlas::FunctionSpace & fs = geom_.functionSpace();
-  const std::vector<DerivedGeom::EdgeGeom> & edgeGeom = derivedGeom_->edgeGeom;
-
-  ASSERT(field.shape(0) == fs.size());
-  ASSERT(khdtLevels_ == 1 || field.shape(1) <= khdtLevels_);
-
-  const auto postWeight = atlas::array::make_view<double, 1>(
-      symmetric ? derivedGeom_->inv_area_sqrt : derivedGeom_->inv_area);
-  const auto preWeight = atlas::array::make_view<double, 1>(derivedGeom_->inv_area_sqrt);
-  auto fieldVal = atlas::array::make_view<double, 2>(field);
-  std::vector<double> flux(edgeGeom.size()*field.shape(1), 0.0);
-  int fluxIdx;
-
-  // The operator acts on owned values only, so refresh the halo even if it is marked clean.
-  field.set_dirty();
-  for (atlas::idx_t itr = 0; itr < niterHz_/2; itr++) {
-    field.haloExchange();
-
-    // NOTE: for efficiency with Atlas, the following loops are ordered here so
-    // that we loop over the edges first, then the levels.
-
-    // calculate the diffusive flux at each edge.
-    fluxIdx = 0;
-    for (size_t e = 0; e < edgeGeom.size(); e++) {
-      const auto nodeA = edgeGeom[e].nodeA;
-      const auto nodeB = edgeGeom[e].nodeB;
-      const auto edgeAR = edgeGeom[e].aspectRatio;
-
-      for (atlas::idx_t level = 0; level < field.shape(1); level++) {
-        // khdtLevels is the level to pull khdt from, this code will work with
-        // either a 3D khdt field or a 2D khdt field.
-        const atlas::idx_t khdtLevel = std::min(level, khdtLevels_-1);
-        const double dv = symmetric
-            ? preWeight(nodeA) * fieldVal(nodeA, level) - preWeight(nodeB) * fieldVal(nodeB, level)
-            : fieldVal(nodeA, level) - fieldVal(nodeB, level);
-        flux[fluxIdx++] = (edgeAR * dv) * khdt_[e][khdtLevel];
-      }
-    }
-
-    // time-step the diffusion terms.
-    fluxIdx = 0;
-      for (size_t e = 0; e < edgeGeom.size(); e++) {
-      const auto nodeA = edgeGeom[e].nodeA;
-      const auto nodeB = edgeGeom[e].nodeB;
-
-      for (atlas::idx_t level = 0; level < field.shape(1); level++) {
-        fieldVal(nodeA, level) -= postWeight(nodeA) * flux[fluxIdx];
-        fieldVal(nodeB, level) += postWeight(nodeB) * flux[fluxIdx++];
-      }
-    }
-
-    field.set_dirty(true);
+  // Refuse where the inverse does not exist.
+  const detail::DiffusionScheme * hz = horizontalIn(mode) ? hz_.get() : nullptr;
+  const detail::DiffusionScheme * vt = verticalIn(mode) ? vt_.get() : nullptr;
+  if (hz && !hz->hasInverse()) {
+    throw eckit::NotImplemented(
+      "Diffusion: the selected horizontal scheme diffusion has no inverse", Here());
   }
-}
-
-// --------------------------------------------------------------------------------------
-
-void Diffusion::multiplyVtExplicitSqrt(atlas::Field & field) const {
-  if (field.shape(1) <= 1) return;  // early exit for 2D fields
-
-  // make sure input field is correct shape
-  ASSERT(field.shape(0) == kvdt_.shape(0));
-  ASSERT(field.shape(1) == kvdt_.shape(1)+1);
-
-  field.haloExchange();
-  auto v_field = atlas::array::make_view<double, 2>(field);
-  const auto & v_kvdt = atlas::array::make_view<double, 2>(kvdt_);
-
-  const int nz = field.shape(1);
-  std::vector<double> flux(nz-1, 0.0);  // 1 less level than field
-                                        // since this is flux between levels
-
-  for (int itr = 0; itr < niterVt_ / 2; itr++) {
-    for (atlas::idx_t i = 0; i < field.shape(0); i++) {
-      // calculate diffusive flux
-      for (size_t level = 0; level < flux.size(); level++) {
-        flux[level] = v_kvdt(i, level) * (v_field(i, level) - v_field(i, level+1));
-      }
-
-      // time-step diffusion terms
-      for (int level = 0; level < nz-1; level++) {
-        v_field(i, level) -= flux[level];
-        v_field(i, level+1) += flux[level];
-      }
-    }
-  }
-}
-
-// --------------------------------------------------------------------------------------
-// Apply M/2 solves of the pre-factored A = L D L^T to deliver the square root
-// of the implicit vertical diffusion. The discrete A is SPD by construction, so
-// each solve is exactly self-adjoint and this single routine serves as both
-// square-root TL and AD. See jedi-docs for the derivation.
-void Diffusion::multiplyVtImplicitSqrt(atlas::Field & field) const {
-  if (field.shape(1) <= 1) return;  // early exit for 2D fields
-  ASSERT(field.shape(0) == vtImplicitD_.shape(0));
-  ASSERT(field.shape(1) == vtImplicitD_.shape(1));
-  ASSERT(vtImplicitSubDiag_.shape(1) == field.shape(1) - 1);
-
-  field.haloExchange();
-  auto v_field = atlas::array::make_view<double, 2>(field);
-  const auto v_D = atlas::array::make_view<double, 2>(vtImplicitD_);
-  const auto v_L = atlas::array::make_view<double, 2>(vtImplicitSubDiag_);
-
-  const atlas::idx_t nz = field.shape(1);
-
-  for (int itr = 0; itr < niterVt_ / 2; itr++) {
-    for (atlas::idx_t i = 0; i < field.shape(0); i++) {
-      // forward substitution
-      for (atlas::idx_t k = 1; k < nz; k++) {
-        v_field(i, k) -= v_L(i, k-1) * v_field(i, k-1);
-      }
-      // diagonal
-      for (atlas::idx_t k = 0; k < nz; k++) {
-        v_field(i, k) /= v_D(i, k);
-      }
-      // backward substitution
-      for (atlas::idx_t k = nz - 2; k >= 0; k--) {
-        v_field(i, k) -= v_L(i, k) * v_field(i, k+1);
-      }
-    }
+  if (vt && !vt->hasInverse()) {
+    throw eckit::NotImplemented(
+      "Diffusion: the selected vertical diffusion scheme has no inverse", Here());
   }
 
-  field.set_dirty(true);
+  if (vt) {
+    for (atlas::Field & field : fset) vt->inverseMultiplySqrt(field, symmetric);
+  }
+  if (hz) {
+    applyHorizontalBatched(*hz, geom_.functionSpace(), fset, [&](atlas::Field & field) {
+      hz->inverseMultiplySqrt(field, symmetric);
+      hz->inverseMultiplySqrt(field, symmetric);
+    });
+  }
+  if (vt) {
+    for (atlas::Field & field : fset) vt->inverseMultiplySqrt(field, symmetric);
+  }
+
+  oops::Log::trace() << "Diffusion::inverseMultiply end" << std::endl;
 }
+
+// --------------------------------------------------------------------------------------
+
+namespace detail {
+
+// The scale-to-edge step that any horizontal scheme starts from: which edges are masked, the
+// scale of each edge from its two nodes, and the degenerate-edge check. It depends only on the
+// geometry and the scales, so it lives here; each scheme only scales the result into its own
+// coefficient.
+HzEdgeCoefficients hzEdgeCoefficients(
+    const atlas::FunctionSpace & fs,
+    const std::shared_ptr<const Diffusion::DerivedGeom> & derivedGeom,
+    const atlas::Field & hzScales) {
+  const std::vector<Diffusion::DerivedGeom::EdgeGeom> & edgeGeom = derivedGeom->edgeGeom;
+  const auto v_hzScales = atlas::array::make_view<double, 2>(hzScales);
+  const auto v_inv_area = atlas::array::make_view<double, 1>(derivedGeom->inv_area);
+  const int nlev = v_hzScales.shape(1);
+  std::vector s2(edgeGeom.size() * nlev, 0.0);
+  for (size_t e = 0; e < edgeGeom.size(); e++) {
+    const auto nodeA = edgeGeom[e].nodeA;
+    const auto nodeB = edgeGeom[e].nodeB;
+    for (int level = 0; level < nlev; level++) {
+      // one of the nodes is masked out or has no area, dont diffuse with it
+      if (v_hzScales(nodeA, level) == 0.0 || v_hzScales(nodeB, level) == 0.0 ||
+          v_inv_area(nodeA) == 0.0 || v_inv_area(nodeB) == 0.0) continue;
+      if (edgeGeom[e].edgeLength <= 0) {
+        util::abor1_cpp("oops::Diffusion will not work with grids with degenerate points"
+                        " that are not masked out", __FILE__, __LINE__);
+      }
+      const double s = (v_hzScales(nodeA, level) + v_hzScales(nodeB, level)) / 2.0;
+      s2[e * nlev + level] = s * s;
+    }
+  }
+  return HzEdgeCoefficients{fs, derivedGeom, std::move(s2), nlev};
+}
+
+}  // namespace detail
 
 // --------------------------------------------------------------------------------------
 

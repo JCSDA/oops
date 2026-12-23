@@ -253,6 +253,9 @@ list(
   oops/generic/AtlasInterpolator.h
   oops/generic/Diffusion.cc
   oops/generic/Diffusion.h
+  oops/generic/DiffusionInternal.h
+  oops/generic/DiffusionSchemeExplicit.cc
+  oops/generic/DiffusionSchemeImplicit.cc
   oops/generic/fft_gpoint2spectral_f.F90
   oops/generic/fft_init_f.F90
   oops/generic/fft_interface_f.h
@@ -284,6 +287,8 @@ list(
   oops/generic/MaskedVectorFieldSet.h
   oops/generic/MeshTriangulation.h
   oops/generic/MeshTriangulation.cc
+  oops/generic/NormalizedDiffusion.cc
+  oops/generic/NormalizedDiffusion.h
   oops/generic/NormScalar.h
   oops/generic/ProximitySearch.cc
   oops/generic/ProximitySearch.h
@@ -711,6 +716,7 @@ if(BUILD_TESTING)
     test/mpi/ColorInfo.h
     test/mpi/mpi.h
 
+    test/generic/DiffusionTestHelpers.h
     test/generic/fft_multiple.h
     test/generic/GlobalInterpolator.h
     test/generic/LocalInterpolator.h
@@ -975,6 +981,21 @@ if(BUILD_TESTING)
 
   ecbuild_add_test( TARGET  oops_generic_diffusion
                     SOURCES test/generic/diffusion.cc
+                    MPI     2
+                    LIBS    oops eckit )
+
+  ecbuild_add_test( TARGET  oops_generic_diffusion_explicit
+                    SOURCES test/generic/diffusionExplicit.cc
+                    MPI     2
+                    LIBS    oops eckit )
+
+  ecbuild_add_test( TARGET  oops_generic_diffusion_implicit
+                    SOURCES test/generic/diffusionImplicit.cc
+                    MPI     2
+                    LIBS    oops eckit )
+
+  ecbuild_add_test( TARGET  oops_generic_normalized_diffusion
+                    SOURCES test/generic/normalizedDiffusion.cc
                     MPI     2
                     LIBS    oops eckit )
 
