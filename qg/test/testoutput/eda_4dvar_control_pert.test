@@ -1,19 +1,19 @@
-CostJo   : Nonlinear Jo(Stream) = 1.1062118160364094e+04, nobs = 800, Jo/n = 1.3827647700455119e+01, err = 4.0000000000000000e+06
-CostJo   : Nonlinear Jo(Wind) = 1.3568349144388619e+03, nobs = 800, Jo/n = 1.6960436430485775e+00, err = 6.0000000000000000e+00
-CostJo   : Nonlinear Jo(WSpeed) = 1.7984015437345678e+02, nobs = 400, Jo/n = 4.4960038593364193e-01, err = 1.2000000000000000e+01
+CostJo   : Nonlinear Jo(Stream) = 3.2755859571056781e+03, nobs = 300, Jo/n = 1.0918619857018927e+01, err = 4.0000000000000000e+06
+CostJo   : Nonlinear Jo(Wind) = 1.9680216331853990e+02, nobs = 160, Jo/n = 1.2300135207408744e+00, err = 6.0000000000000000e+00
+CostJo   : Nonlinear Jo(WSpeed) = 1.1507431080651875e+02, nobs = 300, Jo/n = 3.8358103602172916e-01, err = 1.2000000000000000e+01
 CostJb   : Nonlinear Jb = 0.0000000000000000e+00
-CostFunction: Nonlinear J = 1.2598793229176412e+04
-CostJo   : Nonlinear Jo(Stream) = 1.2755566610145186e+04, nobs = 800, Jo/n = 1.5944458262681483e+01, err = 4.0000000000000000e+06
-CostJo   : Nonlinear Jo(Wind) = 1.5590181812127955e+03, nobs = 800, Jo/n = 1.9487727265159944e+00, err = 6.0000000000000000e+00
-CostJo   : Nonlinear Jo(WSpeed) = 3.5764708000961230e+02, nobs = 400, Jo/n = 8.9411770002403079e-01, err = 1.2000000000000000e+01
+CostFunction: Nonlinear J = 3.5874624312307369e+03
+CostJo   : Nonlinear Jo(Stream) = 3.5445963257060571e+03, nobs = 300, Jo/n = 1.1815321085686858e+01, err = 4.0000000000000000e+06
+CostJo   : Nonlinear Jo(Wind) = 4.3133413462237871e+02, nobs = 160, Jo/n = 2.6958383413898668e+00, err = 6.0000000000000000e+00
+CostJo   : Nonlinear Jo(WSpeed) = 2.6689778318362846e+02, nobs = 300, Jo/n = 8.8965927727876160e-01, err = 1.2000000000000000e+01
 CostJb   : Nonlinear Jb = 0.0000000000000000e+00
-CostFunction: Nonlinear J = 1.4672231871367594e+04
-DRPCGMinimizer: reduction in residual norm = 3.9921838467608828e-02
-CostFunction::addIncrement: Analysis:
-  Valid time: 2010-01-01T12:00:00Z
+CostFunction: Nonlinear J = 4.2428282435120645e+03
+DRPCGMinimizer: reduction in residual norm = 3.4353377874177964e-02
+CostFunction::addIncrement: Analysis: 
+  Valid time: 2010-01-01T09:00:00Z
   Resolution = 40, 20, 2
-  Streamfunction         :  Min=-4.4223815102961081e+08, Max=1.2417620485035381e+08, RMS=1.7584483249197996e+08
-  Potential vorticity    :  Min=-7.0211120236592474e-04, Max=5.8466200561499882e-04, RMS=3.3035375328085975e-04
+  Streamfunction         :  Min=-4.4512721416799569e+08, Max=1.1797771701930033e+08, RMS=1.7747988594913486e+08
+  Potential vorticity    :  Min=-7.2176717791161329e-04, Max=5.9244678603628440e-04, RMS=3.3099004549089087e-04
   Streamfunction LBC     :  Min=-4.0031613555457592e+08, Max=-0.0000000000000000e+00, RMS=2.0631821381632423e+08
-  Potential vorticity LBC:  Min=-6.7293786157197357e-04, Max=5.7902869607001021e-04, RMS=4.4639722241150535e-04
-ObsBias = -1.53278e+06, 0, 0, 0
+  Potential vorticity LBC:  Min=-6.7293786157197357e-04, Max=5.7902869607001032e-04, RMS=4.4639722241150535e-04
+ObsBias = -399155, 0, 0, 0

@@ -20,7 +20,7 @@ cost function:
         covariance model: diagonal
       obs space:
         obsdatain:
-          obsfile: Data/truth3d.2010-01-02T00:00:00Z.obt
+          obsfile: Data/truth_6h.2010-01-02T00:00:00Z.obt
         obsdataout:
           obsfile: Data/mem001.eda_3dvar_block.2010-01-02T00:00:00Z.obt
       obs operator: {}

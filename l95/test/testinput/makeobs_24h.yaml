@@ -16,7 +16,7 @@ observations:
   observers:
   - obs space:
       obsdataout:
-        obsfile: Data/truth4d.2010-01-02T00:00:00Z.obt
+        obsfile: Data/truth_24h.2010-01-02T00:00:00Z.obt
       generate:
         obs_density: 20
         obs_error: 0.4
@@ -28,4 +28,4 @@ observations:
 make obs: true
 
 test:
-  reference filename: testoutput/makeobs4d.test
+  reference filename: testoutput/makeobs_24h.test

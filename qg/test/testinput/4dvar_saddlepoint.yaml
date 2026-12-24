@@ -1,7 +1,7 @@
 cost function:
   cost type: 4D-Weak
   time window:
-    begin: 2010-01-01T00:00:00Z
+    begin: 2010-01-01T03:00:00Z
     length: P1D
   subwindow: PT12H
   analysis variables: [x]
@@ -14,10 +14,10 @@ cost function:
     tstep: PT1H
   background:
     states:
-    - date: 2010-01-01T00:00:00Z
-      filename: Data/forecast.fc.2009-12-31T00:00:00Z.P1D.nc
-    - date: 2010-01-01T12:00:00Z
-      filename: Data/forecast.fc.2009-12-31T00:00:00Z.P1DT12H.nc
+    - date: 2010-01-01T03:00:00Z
+      filename: Data/forecast.fc.2009-12-31T00:00:00Z.P1DT3H.nc
+    - date: 2010-01-01T15:00:00Z
+      filename: Data/forecast.fc.2009-12-31T00:00:00Z.P1DT15H.nc
   background error:
     covariances:
     - covariance model: QgError
@@ -38,7 +38,7 @@ cost function:
         obs type: Stream
       obs space:
         obsdatain:
-          obsfile: Data/truth.obs4d_24h.nc
+          obsfile: Data/truth.obs_24h.nc
         obsdataout:
           obsfile: Data/4dvar_saddlepoint.obs4d_24h.nc
         obs type: Stream
@@ -48,7 +48,7 @@ cost function:
         obs type: Wind
       obs space:
         obsdatain:
-          obsfile: Data/truth.obs4d_24h.nc
+          obsfile: Data/truth.obs_24h.nc
         obsdataout:
           obsfile: Data/4dvar_saddlepoint.obs4d_24h.nc
         obs type: Wind
@@ -58,7 +58,7 @@ cost function:
         obs type: WSpeed
       obs space:
         obsdatain:
-          obsfile: Data/truth.obs4d_24h.nc
+          obsfile: Data/truth.obs_24h.nc
         obsdataout:
           obsfile: Data/4dvar_saddlepoint.obs4d_24h.nc
         obs type: WSpeed
@@ -66,7 +66,7 @@ cost function:
   - jcdfi:
       filtered variables: [x]
       cutoff: PT3H
-      ftime: 2010-01-01T06:00:00Z
+      ftime: 2010-01-01T09:00:00Z
       span: PT12H
       type: DolphChebyshev
       norm:
@@ -76,7 +76,7 @@ cost function:
       filtered variables: [x]
       alpha: 1.0e-13
       cutoff: PT3H
-      ftime: 2010-01-01T18:00:00Z
+      ftime: 2010-01-01T21:00:00Z
       span: PT12H
       type: DolphChebyshev
 variational:

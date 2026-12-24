@@ -1,8 +1,8 @@
 cost function:
   cost type: 4D-Var
   time window:
-    begin: 2010-01-01T00:00:00Z
-    length: PT24H
+    begin: 2010-01-01T03:00:00Z
+    length: PT12H
   analysis variables: [x]
   geometry:
     nx: 40
@@ -12,8 +12,8 @@ cost function:
     name: QG
     tstep: PT1H
   background:
-    date: 2010-01-01T00:00:00Z
-    filename: Data/forecast.fc.2009-12-31T00:00:00Z.P1D.nc
+    date: 2010-01-01T03:00:00Z
+    filename: Data/forecast.fc.2009-12-31T00:00:00Z.P1DT3H.nc
   background error:
     covariance model: hybrid
     components:
@@ -27,8 +27,8 @@ cost function:
           vertical_length_scale: 30000.0
         members from template:
           template:
-            date: 2010-01-01T12:00:00Z
-            filename: Data/forecast.ens.%mem%.2009-12-31T00:00:00Z.P1D.nc
+            date: 2010-01-01T03:00:00Z
+            filename: Data/forecast.ens.%mem%.2009-12-31T00:00:00Z.P1DT3H.nc
           pattern: %mem%
           nmembers: 10
       weight:
@@ -49,7 +49,7 @@ cost function:
         obs type: Stream
       obs space:
         obsdatain:
-          obsfile: Data/truth.obs4d_24h.nc
+          obsfile: Data/truth.obs_12h.nc
         obsdataout:
           obsfile: Data/4dvar_drplanczos_hybrid.obs4d_24h.nc
         obs type: Stream
@@ -59,7 +59,7 @@ cost function:
         obs type: Wind
       obs space:
         obsdatain:
-          obsfile: Data/truth.obs4d_24h.nc
+          obsfile: Data/truth.obs_12h.nc
         obsdataout:
           obsfile: Data/4dvar_drplanczos_hybrid.obs4d_24h.nc
         obs type: Wind
@@ -69,7 +69,7 @@ cost function:
         obs type: WSpeed
       obs space:
         obsdatain:
-          obsfile: Data/truth.obs4d_24h.nc
+          obsfile: Data/truth.obs_12h.nc
         obsdataout:
           obsfile: Data/4dvar_drplanczos_hybrid.obs4d_24h.nc
         obs type: WSpeed

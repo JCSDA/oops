@@ -10,47 +10,53 @@ model:
   tstep: PT1H
 forecast length: PT15H
 time window:
-  begin: 2010-01-01T00:00:00Z
-  length: PT15H
+  begin: 2010-01-01T03:00:00Z
+  length: PT12H
 observations:
   observers:
   - obs operator:
       obs type: Stream
     obs space:
       obsdataout:
-        obsfile: Data/truth.obs3d.nc
+        obsfile: Data/truth.stream.biased.nc
       obs type: Stream
       generate:
-        begin: PT10H
+        begin: PT3H
         nval: 1
         obs density: 100
         obs error: 4.0e6
-        obs period: PT1H
+        obs period: PT3H
+    obs bias:
+      stream: -1.0e7
   - obs operator:
       obs type: Wind
     obs space:
       obsdataout:
-        obsfile: Data/truth.obs3d.nc
+        obsfile: Data/truth.wind.biased.nc
       obs type: Wind
       generate:
-        begin: PT11H
+        begin: PT6H
         nval: 2
         obs density: 100
         obs error: 6.0
-        obs period: PT2H
+        obs period: PT6H
+    obs bias:
+      uwind: 10.0
   - obs operator:
       obs type: WSpeed
     obs space:
       obsdataout:
-        obsfile: Data/truth.obs3d.nc
+        obsfile: Data/truth.wspeed.biased.nc
       obs type: WSpeed
       generate:
-        begin: PT10H
+        begin: PT3H
         nval: 1
         obs density: 100
         obs error: 12.0
-        obs period: PT2H
+        obs period: PT6H
 make obs: true
+prints:
+  frequency: PT3H
 
 test:
-  reference filename: testoutput/make_obs_3d.test
+  reference filename: testoutput/make_obs_12h_biased.test

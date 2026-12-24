@@ -19,11 +19,11 @@ forecast length: PT3H
 time resolution: PT1H
 
 x1:
-  date: 2010-01-01T00:00:00Z
-  filename: Data/forecast.fc.2009-12-31T00:00:00Z.P1D.nc
+  date: 2010-01-01T03:00:00Z
+  filename: Data/forecast.fc.2009-12-31T00:00:00Z.P1DT3H.nc
 x2:
-  date: 2010-01-01T00:00:00Z
-  filename: Data/4dvar_drplanczos.an.2010-01-01T00:00:00Z.nc
+  date: 2010-01-01T03:00:00Z
+  filename: Data/4dvar_drplanczos.an.2010-01-01T03:00:00Z.nc
 
 compute error: true
 

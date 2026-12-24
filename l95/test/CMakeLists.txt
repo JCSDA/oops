@@ -112,11 +112,11 @@ list( APPEND l95_test_input
   testinput/linearmodel.yaml
   testinput/linobsoperator.yaml
   testinput/localization.yaml
-  testinput/makeobs3d.yaml
-  testinput/makeobs4d.yaml
-  testinput/makeobs4d12h.yaml
-  testinput/makeobsbias.yaml
-  testinput/makeobspert.yaml
+  testinput/makeobs_6h.yaml
+  testinput/makeobs_24h.yaml
+  testinput/makeobs_12h.yaml
+  testinput/makeobs_bias_24h.yaml
+  testinput/makeobs_pert_24h.yaml
   testinput/model.yaml
   testinput/modelaux.yaml
   testinput/modelauxcontrol.yaml
@@ -237,11 +237,11 @@ list( APPEND l95_testoutput
   testoutput/letkf_qc.test
   testoutput/letkf_nerger_localization.test
   testoutput/letkf_gsi.test
-  testoutput/makeobs3d.test
-  testoutput/makeobs4d.test
-  testoutput/makeobs4d12h.test
-  testoutput/makeobsbias.test
-  testoutput/makeobspert.test
+  testoutput/makeobs_6h.test
+  testoutput/makeobs_24h.test
+  testoutput/makeobs_12h.test
+  testoutput/makeobs_bias_24h.test
+  testoutput/makeobs_pert_24h.test
   testoutput/truth.test
   testoutput/sequential_enkf.test
   testoutput/sequential_enkf_noobs.test
@@ -294,16 +294,16 @@ ecbuild_add_resources( TARGET   l95_test_scripts
 
 
 #####################################################################
-# truth and makeobs4d are required for interface tests
+# truth and makeobs_24h are required for interface tests
 #####################################################################
 
 ecbuild_add_test( TARGET oops_l95_truth
                   COMMAND  l95_forecast.x
                   ARGS testinput/truth.yaml )
 
-ecbuild_add_test( TARGET oops_l95_makeobs4d
+ecbuild_add_test( TARGET oops_l95_makeobs_24h
                   COMMAND l95_hofx.x
-                  ARGS testinput/makeobs4d.yaml
+                  ARGS testinput/makeobs_24h.yaml
                   TEST_DEPENDS oops_l95_truth )
 
 
@@ -332,7 +332,7 @@ ecbuild_add_test( TARGET oops_l95_geovals
                   SOURCES executables/TestGeoVaLs.cc
                   ARGS "testinput/geovals.yaml"
                   LIBS lorenz95
-                  TEST_DEPENDS oops_l95_truth oops_l95_makeobs4d )
+                  TEST_DEPENDS oops_l95_truth oops_l95_makeobs_24h )
 
 ecbuild_add_test( TARGET oops_l95_state
                   SOURCES executables/TestState.cc
@@ -451,13 +451,13 @@ ecbuild_add_test( TARGET oops_l95_obsoperator
                   SOURCES executables/TestObsOperator.cc
                   ARGS "testinput/obsoperator.yaml"
                   LIBS lorenz95
-                  TEST_DEPENDS oops_l95_truth oops_l95_makeobs4d )
+                  TEST_DEPENDS oops_l95_truth oops_l95_makeobs_24h )
 
 ecbuild_add_test( TARGET oops_l95_linobsoperator
                   SOURCES executables/TestLinearObsOperator.cc
                   ARGS "testinput/linobsoperator.yaml"
                   LIBS lorenz95
-                  TEST_DEPENDS oops_l95_truth oops_l95_makeobs4d )
+                  TEST_DEPENDS oops_l95_truth oops_l95_makeobs_24h )
 
 ecbuild_add_test( TARGET oops_l95_obserrorcovar
                   SOURCES executables/TestObsErrorCovariance.cc
@@ -510,40 +510,40 @@ ecbuild_add_test( TARGET oops_l95_forecast_identitymodel
 # obs-related tests
 #####################################################################
 
-ecbuild_add_test( TARGET oops_l95_makeobs3d
+ecbuild_add_test( TARGET oops_l95_makeobs_6h
                   COMMAND l95_hofx.x
-                  ARGS testinput/makeobs3d.yaml
+                  ARGS testinput/makeobs_6h.yaml
                   TEST_DEPENDS oops_l95_truth )
 
-ecbuild_add_test( TARGET oops_l95_makeobsbias
+ecbuild_add_test( TARGET oops_l95_makeobs_bias_24h
                   COMMAND l95_hofx.x
-                  ARGS testinput/makeobsbias.yaml
+                  ARGS testinput/makeobs_bias_24h.yaml
                   TEST_DEPENDS oops_l95_truth )
 
-ecbuild_add_test( TARGET oops_l95_makeobs4d12h
+ecbuild_add_test( TARGET oops_l95_makeobs_12h
                   COMMAND l95_hofx.x
-                  ARGS testinput/makeobs4d12h.yaml
+                  ARGS testinput/makeobs_12h.yaml
                   TEST_DEPENDS oops_l95_truth )
 
-ecbuild_add_test( TARGET oops_l95_makeobspert
+ecbuild_add_test( TARGET oops_l95_makeobs_pert_24h
                   COMMAND l95_hofx.x
-                  ARGS testinput/makeobspert.yaml
+                  ARGS testinput/makeobs_pert_24h.yaml
                   TEST_DEPENDS oops_l95_truth )
 
 ecbuild_add_test( TARGET oops_l95_hofx
                   COMMAND l95_hofx.x
                   ARGS testinput/hofx.yaml
-                  TEST_DEPENDS oops_l95_truth oops_l95_makeobs4d )
+                  TEST_DEPENDS oops_l95_truth oops_l95_makeobs_24h )
 
 ecbuild_add_test( TARGET oops_l95_hofx_tinterp
                   COMMAND l95_hofx.x
                   ARGS testinput/hofx_tinterp.yaml
-                  TEST_DEPENDS oops_l95_truth oops_l95_makeobs4d )
+                  TEST_DEPENDS oops_l95_truth oops_l95_makeobs_24h )
 
 ecbuild_add_test( TARGET oops_l95_hofx3d
                   COMMAND l95_hofx3d.x
                   ARGS testinput/hofx3d.yaml
-                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs4d )
+                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs_24h )
 
 #####################################################################
 # ensemble-related tests
@@ -558,7 +558,7 @@ ecbuild_add_test( TARGET oops_l95_enshofx
                   COMMAND l95_enshofx.x
                   ARGS testinput/enshofx.yaml
                   DEPENDS l95_enshofx.x
-                  TEST_DEPENDS oops_l95_genenspert oops_l95_makeobs4d )
+                  TEST_DEPENDS oops_l95_genenspert oops_l95_makeobs_24h )
 
 ecbuild_add_test( TARGET oops_l95_sqrtvertloc
                   COMMAND l95_sqrtofvertloc.x
@@ -571,37 +571,37 @@ ecbuild_add_test( TARGET oops_l95_sqrtvertloc
 ecbuild_add_test( TARGET oops_l95_3dvar
                   COMMAND l95_4dvar.x
                   ARGS testinput/3dvar.yaml
-                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs3d )
+                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs_6h )
 
 ecbuild_add_test( TARGET oops_l95_3dvar_noobs
                   COMMAND l95_4dvar.x
                   ARGS testinput/3dvar_noobs.yaml
-                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs3d )
+                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs_6h )
 
 ecbuild_add_test( TARGET oops_l95_3dvar_monitoring
                   COMMAND l95_4dvar.x
                   ARGS testinput/3dvar_monitoring.yaml
-                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs3d )
+                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs_6h )
 
 ecbuild_add_test( TARGET oops_l95_3dvar_qc
                   COMMAND l95_4dvar.x
                   ARGS testinput/3dvar_qc.yaml
-                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs3d )
+                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs_6h )
 
 ecbuild_add_test( TARGET oops_l95_3dvar_qc_obserr
                   COMMAND l95_4dvar.x
                   ARGS testinput/3dvar_qc_obserr.yaml
-                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs3d )
+                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs_6h )
 
 ecbuild_add_test( TARGET oops_l95_3dfgat
                   COMMAND l95_4dvar.x
                   ARGS testinput/3dfgat.yaml
-                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs3d )
+                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs_6h )
 
 ecbuild_add_test( TARGET oops_l95_4dfgat
                   COMMAND l95_4dvar.x
                   ARGS testinput/4dfgat.yaml
-                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs3d )
+                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs_6h )
 
 
 #####################################################################
@@ -611,147 +611,147 @@ ecbuild_add_test( TARGET oops_l95_4dfgat
 ecbuild_add_test( TARGET oops_l95_4dvar_drgmresr
                   COMMAND l95_4dvar.x
                   ARGS testinput/4dvar_drgmresr.yaml
-                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs4d )
+                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs_24h )
 
 ecbuild_add_test( TARGET oops_l95_4dvar_dripcg
                   COMMAND l95_4dvar.x
                   ARGS testinput/4dvar_dripcg.yaml
-                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs4d )
+                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs_24h )
 
 ecbuild_add_test( TARGET oops_l95_4dvar_dripcgqn
                   COMMAND l95_4dvar.x
                   ARGS testinput/4dvar_dripcgqn.yaml
-                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs4d )
+                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs_24h )
 
 ecbuild_add_test( TARGET oops_l95_4dvar_drpcg
                   COMMAND l95_4dvar.x
                   ARGS testinput/4dvar_drpcg.yaml
-                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs4d )
+                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs_24h )
 
 ecbuild_add_test( TARGET oops_l95_4dvar_drpcgqn
                   COMMAND l95_4dvar.x
                   ARGS testinput/4dvar_drpcgqn.yaml
-                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs4d )
+                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs_24h )
 
 ecbuild_add_test( TARGET oops_l95_4dvar_drplanczos
                   COMMAND l95_4dvar.x
                   ARGS testinput/4dvar_drplanczos.yaml
-                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs4d )
+                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs_24h )
 
 ecbuild_add_test( TARGET oops_l95_4dvar_drplanclmp
                   COMMAND l95_4dvar.x
                   ARGS testinput/4dvar_drplanclmp.yaml
-                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs4d )
+                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs_24h )
 
 ecbuild_add_test( TARGET oops_l95_4dvar_fgmres
                   COMMAND l95_4dvar.x
                   ARGS testinput/4dvar_fgmres.yaml
-                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs4d )
+                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs_24h )
 
 ecbuild_add_test( TARGET oops_l95_4dvar_gmresr
                   COMMAND l95_4dvar.x
                   ARGS testinput/4dvar_gmresr.yaml
-                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs4d )
+                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs_24h )
 
 ecbuild_add_test( TARGET oops_l95_4dvar_ipcg
                   COMMAND l95_4dvar.x
                   ARGS testinput/4dvar_ipcg.yaml
-                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs4d )
+                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs_24h )
 
 ecbuild_add_test( TARGET oops_l95_4dvar_lbgmresr
                   COMMAND l95_4dvar.x
                   ARGS testinput/4dvar_lbgmresr.yaml
-                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs4d )
+                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs_24h )
 
 ecbuild_add_test( TARGET oops_l95_4dvar_pcg
                   COMMAND l95_4dvar.x
                   ARGS testinput/4dvar_pcg.yaml
-                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs4d )
+                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs_24h )
 
 ecbuild_add_test( TARGET oops_l95_4dvar_planczos
                   COMMAND l95_4dvar.x
                   ARGS testinput/4dvar_planczos.yaml
-                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs4d )
+                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs_24h )
 
 ecbuild_add_test( TARGET oops_l95_4dvar_rpcg
                   COMMAND l95_4dvar.x
                   ARGS testinput/4dvar_rpcg.yaml
-                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs4d )
+                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs_24h )
 
 ecbuild_add_test( TARGET oops_l95_4dvar_rplanczos
                   COMMAND l95_4dvar.x
                   ARGS testinput/4dvar_rplanczos.yaml
-                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs4d )
+                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs_24h )
 
 ecbuild_add_test( TARGET oops_l95_4dvar_minres
                   COMMAND l95_4dvar.x
                   ARGS testinput/4dvar_minres.yaml
-                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs4d )
+                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs_24h )
 
 ecbuild_add_test( TARGET oops_l95_4dvar_modbias
                   COMMAND l95_4dvar.x
                   ARGS testinput/4dvar_modbias.yaml
-                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs4d )
+                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs_24h )
 
 ecbuild_add_test( TARGET oops_l95_4dvar_drplzero
                   COMMAND l95_4dvar.x
                   ARGS testinput/4dvar_drplzero.yaml
-                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs4d )
+                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs_24h )
 
 #ecbuild_add_test( TARGET oops_l95_4dforcing
 #                  COMMAND l95_4dvar.x
 #                  MPI 2
 #                  ARGS testinput/4dforcing.yaml
-#                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs4d )
+#                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs_24h )
 
 ecbuild_add_test( TARGET oops_l95_4dsaddlepoint
                   COMMAND l95_4dvar.x
                   MPI 2
                   ARGS testinput/4dsaddlepoint.yaml
-                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs4d )
+                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs_24h )
 
 ecbuild_add_test( TARGET oops_l95_4dvar_obsbias
                   COMMAND l95_4dvar.x
                   ARGS testinput/4dvar_obsbias.yaml
-                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobsbias )
+                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs_bias_24h )
 
 ecbuild_add_test( TARGET oops_l95_4dvar_allbiases
                   COMMAND l95_4dvar.x
                   ARGS testinput/4dvar_allbiases.yaml
-                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobsbias )
+                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs_bias_24h )
 
 ecbuild_add_test( TARGET oops_l95_4dvar_alpha
                   COMMAND l95_4dvar.x
                   ARGS testinput/4dvar_alpha.yaml
-                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs4d oops_l95_genenspert )
+                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs_24h oops_l95_genenspert )
 
 ecbuild_add_test( TARGET oops_l95_4dvar_hybrid
                   COMMAND l95_4dvar.x
                   ARGS testinput/4dvar_hybrid.yaml
-                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs4d oops_l95_genenspert )
+                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs_24h oops_l95_genenspert )
 
 ecbuild_add_test( TARGET oops_l95_4densvar
                   COMMAND l95_4dvar.x
                   MPI 9
                   ARGS testinput/4densvar.yaml
-                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs4d12h oops_l95_genenspert )
+                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs_12h oops_l95_genenspert )
 
 ecbuild_add_test( TARGET oops_l95_4densvar_seq
                   COMMAND l95_4dvar.x
                   ARGS testinput/4densvar_seq.yaml
-                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs4d12h oops_l95_genenspert )
+                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs_12h oops_l95_genenspert )
 
 ecbuild_add_test( TARGET oops_l95_4densvar_hybrid
                   COMMAND l95_4dvar.x
                   MPI 9
                   ARGS testinput/4densvar_hybrid.yaml
-                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs4d oops_l95_genenspert )
+                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs_24h oops_l95_genenspert )
 
 ecbuild_add_test( TARGET oops_l95_4densvar_static_crosstime
                   COMMAND l95_4dvar.x
                   MPI 9
                   ARGS testinput/4densvar_static_crosstime.yaml
-                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs4d oops_l95_genenspert )
+                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs_24h oops_l95_genenspert )
 
 #####################################################################
 # EDA tests
@@ -762,40 +762,40 @@ ecbuild_add_test( TARGET oops_l95_eda_3dfgat
                   COMMAND l95_eda.x
                   ARGS testinput/eda_3dfgat.yaml
                   DEPENDS l95_eda.x
-                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs3d )
+                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs_6h )
 
 ecbuild_add_test( TARGET oops_l95_eda_3dvar
                   MPI 4
                   COMMAND l95_eda.x
                   ARGS testinput/eda_3dvar.yaml
                   DEPENDS l95_eda.x
-                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs3d )
+                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs_6h )
 
 ecbuild_add_test( TARGET oops_l95_eda_4dvar
                   MPI 1
                   COMMAND l95_eda.x
                   ARGS testinput/eda_4dvar.yaml
                   DEPENDS l95_eda.x
-                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs4d )
+                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs_24h )
 
 ecbuild_add_test( TARGET oops_l95_eda_3dvar_block
                   MPI 2
                   COMMAND l95_eda.x
                   ARGS testinput/eda_3dvar_block.yaml
-                  TEST_DEPENDS oops_l95_genenspert oops_l95_makeobs3d )
+                  TEST_DEPENDS oops_l95_genenspert oops_l95_makeobs_6h )
 
 ecbuild_add_test( TARGET oops_l95_eda_3dvar_pff
                   MPI 4
                   COMMAND l95_eda.x
                   ARGS testinput/eda_3dvar_pff.yaml
-                  TEST_DEPENDS oops_l95_genenspert oops_l95_makeobs3d )
+                  TEST_DEPENDS oops_l95_genenspert oops_l95_makeobs_6h )
 
 ecbuild_add_test( TARGET oops_l95_eda_3dvar_zeromeanpert
                   MPI 4
                   COMMAND l95_eda.x
                   ARGS testinput/eda_3dvar_zeromeanpert.yaml
                   DEPENDS l95_eda.x
-                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs3d )
+                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs_6h )
 
 ecbuild_add_test( TARGET oops_l95_eda_3dvar_zeromeanpert_compare
                   SOURCES lorenz95/ObsErrorDiagZeroMeanPerturbations.cc
@@ -810,7 +810,7 @@ ecbuild_add_test( TARGET oops_l95_eda_3dvar_zeromeanpert_compare
 ecbuild_add_test( TARGET oops_l95_3dvar_4fsoi_pcg
                   COMMAND l95_4dvar.x
                   ARGS testinput/3dvar_4fsoi_pcg.yaml
-                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs3d )
+                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs_6h )
 
 ecbuild_add_test( TARGET oops_l95_fsoi_3dvar_pcg
                   COMMAND l95_4dvar.x
@@ -820,7 +820,7 @@ ecbuild_add_test( TARGET oops_l95_fsoi_3dvar_pcg
 ecbuild_add_test( TARGET oops_l95_3dvar_4fsoi_dripcg
                   COMMAND l95_4dvar.x
                   ARGS testinput/3dvar_4fsoi_dripcg.yaml
-                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs3d )
+                  TEST_DEPENDS oops_l95_forecast oops_l95_makeobs_6h )
 
 ecbuild_add_test( TARGET oops_l95_fsoi_3dvar_dripcg
                   COMMAND l95_4dvar.x
@@ -855,13 +855,13 @@ ecbuild_add_test( TARGET oops_l95_letkf
                   COMMAND l95_letkf.x
                   ARGS testinput/letkf.yaml
                   OMP 2
-                  TEST_DEPENDS oops_l95_makeobs3d oops_l95_genenspert )
+                  TEST_DEPENDS oops_l95_makeobs_6h oops_l95_genenspert )
 
 ecbuild_add_test( TARGET oops_l95_letkf_svd
                   COMMAND l95_letkf.x
                   ARGS testinput/letkf_svd.yaml
                   OMP 2
-                  TEST_DEPENDS oops_l95_makeobs3d oops_l95_genenspert )
+                  TEST_DEPENDS oops_l95_makeobs_6h oops_l95_genenspert )
 
 ecbuild_add_test( TARGET oops_l95_letkf_noobs
                   COMMAND l95_letkf.x
@@ -871,48 +871,48 @@ ecbuild_add_test( TARGET oops_l95_letkf_noobs
 ecbuild_add_test( TARGET oops_l95_letkf_qc
                   COMMAND l95_letkf.x
                   ARGS testinput/letkf_qc.yaml
-                  TEST_DEPENDS oops_l95_makeobs3d oops_l95_genenspert )
+                  TEST_DEPENDS oops_l95_makeobs_6h oops_l95_genenspert )
 
 ecbuild_add_test( TARGET oops_l95_letkf_nerger_localization
                   COMMAND l95_letkf.x
                   ARGS testinput/letkf_nerger_localization.yaml
                   OMP 2
-                  TEST_DEPENDS oops_l95_makeobs3d oops_l95_genenspert )
+                  TEST_DEPENDS oops_l95_makeobs_6h oops_l95_genenspert )
 
 ecbuild_add_test( TARGET test_l95_letkf_gsi
                   COMMAND l95_letkf.x
                   ARGS testinput/letkf_gsi.yaml
-                  TEST_DEPENDS oops_l95_makeobs3d oops_l95_genenspert )
+                  TEST_DEPENDS oops_l95_makeobs_6h oops_l95_genenspert )
 
 ecbuild_add_test( TARGET oops_l95_getkf
                   COMMAND l95_letkf.x
                   ARGS testinput/getkf.yaml
-                  TEST_DEPENDS oops_l95_makeobs3d oops_l95_genenspert )
+                  TEST_DEPENDS oops_l95_makeobs_6h oops_l95_genenspert )
 
 ecbuild_add_test( TARGET oops_l95_getkf_cpp
                   COMMAND l95_letkf.x
                   ARGS testinput/getkf_cpp.yaml
-                  TEST_DEPENDS oops_l95_makeobs3d oops_l95_genenspert )
+                  TEST_DEPENDS oops_l95_makeobs_6h oops_l95_genenspert )
 
 ecbuild_add_test( TARGET oops_l95_getkf_linearobserver
                   COMMAND l95_letkf.x
                   ARGS testinput/getkf_linearobserver.yaml
-                  TEST_DEPENDS oops_l95_makeobs3d oops_l95_genenspert )
+                  TEST_DEPENDS oops_l95_makeobs_6h oops_l95_genenspert )
 
 ecbuild_add_test( TARGET oops_l95_getkf_perturbed_linearobserver
                   COMMAND l95_letkf.x
                   ARGS testinput/getkf_perturbed_linearobserver.yaml
-                  TEST_DEPENDS oops_l95_makeobs3d oops_l95_genenspert )
+                  TEST_DEPENDS oops_l95_makeobs_6h oops_l95_genenspert )
 
 ecbuild_add_test( TARGET oops_l95_getkf_perturbed_linearobserver_crossvalid
                   COMMAND l95_letkf.x
                   ARGS testinput/getkf_perturbed_linearobserver_crossvalid.yaml
-                  TEST_DEPENDS oops_l95_makeobs3d oops_l95_genenspert )
+                  TEST_DEPENDS oops_l95_makeobs_6h oops_l95_genenspert )
 
 ecbuild_add_test( TARGET oops_l95_getkf_perturbed_unpert_member
                   COMMAND l95_letkf.x
                   ARGS testinput/getkf_perturbed_unpert_member.yaml
-                  TEST_DEPENDS oops_l95_makeobs3d oops_l95_genenspert )
+                  TEST_DEPENDS oops_l95_makeobs_6h oops_l95_genenspert )
 
 ecbuild_add_test( TARGET oops_l95_hofx3d_for_getkf
                   COMMAND l95_letkf.x
@@ -922,27 +922,27 @@ ecbuild_add_test( TARGET oops_l95_hofx3d_for_getkf
 ecbuild_add_test( TARGET oops_l95_letkf_linearobserver
                   COMMAND l95_letkf.x
                   ARGS testinput/letkf_linearobserver.yaml
-                  TEST_DEPENDS oops_l95_makeobs3d oops_l95_genenspert )
+                  TEST_DEPENDS oops_l95_makeobs_6h oops_l95_genenspert )
 
 ecbuild_add_test( TARGET oops_l95_letkf_linearobserver_crossvalid
                   COMMAND l95_letkf.x
                   ARGS testinput/letkf_linearobserver_crossvalid.yaml
-                  TEST_DEPENDS oops_l95_makeobs3d oops_l95_genenspert )
+                  TEST_DEPENDS oops_l95_makeobs_6h oops_l95_genenspert )
 
 ecbuild_add_test( TARGET oops_l95_letkf_perturbed_linearobserver
                   COMMAND l95_letkf.x
                   ARGS testinput/letkf_perturbed_linearobserver.yaml
-                  TEST_DEPENDS oops_l95_makeobs3d oops_l95_genenspert )
+                  TEST_DEPENDS oops_l95_makeobs_6h oops_l95_genenspert )
 
 ecbuild_add_test( TARGET oops_l95_letkf_perturbed_linearobserver_crossvalid
                   COMMAND l95_letkf.x
                   ARGS testinput/letkf_perturbed_linearobserver_crossvalid.yaml
-                  TEST_DEPENDS oops_l95_makeobs3d oops_l95_genenspert )
+                  TEST_DEPENDS oops_l95_makeobs_6h oops_l95_genenspert )
 
 ecbuild_add_test( TARGET oops_l95_letkf_perturbed_unpert_member
                   COMMAND l95_letkf.x
                   ARGS testinput/letkf_perturbed_unpert_member.yaml
-                  TEST_DEPENDS oops_l95_makeobs3d oops_l95_genenspert )
+                  TEST_DEPENDS oops_l95_makeobs_6h oops_l95_genenspert )
 
 ecbuild_add_test( TARGET oops_l95_getkf_offline_hofx
                   COMMAND l95_letkf.x
@@ -960,7 +960,7 @@ ecbuild_add_test( TARGET oops_l95_getkf_offline_hofx_one_member
 ecbuild_add_test( TARGET test_l95_sequential_enkf
                   COMMAND l95_letkf.x
                   ARGS testinput/sequential_enkf.yaml
-                  TEST_DEPENDS oops_l95_makeobs3d oops_l95_genenspert )
+                  TEST_DEPENDS oops_l95_makeobs_6h oops_l95_genenspert )
 
 ecbuild_add_test( TARGET test_l95_sequential_enkf_noobs
                   COMMAND l95_letkf.x

@@ -26,7 +26,7 @@ assimilation:
           obs type: Stream
         obs space:
           obsdatain:
-            obsfile: Data/truth.obs3d.nc
+            obsfile: Data/truth.obs_6h.nc
           obsdataout:
             obsfile: Data/mem__mem_pad__.eda_3dvar_control_pert.obs3d.nc
           obs type: Stream
@@ -36,7 +36,7 @@ assimilation:
           obs type: Wind
         obs space:
           obsdatain:
-            obsfile: Data/truth.obs3d.nc
+            obsfile: Data/truth.obs_6h.nc
           obsdataout:
             obsfile: Data/mem__mem_pad__.eda_3dvar_control_pert.obs3d.nc
           obs type: Wind

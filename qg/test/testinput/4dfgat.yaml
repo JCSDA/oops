@@ -29,7 +29,7 @@ cost function:
         obs type: Stream
       obs space:
         obsdatain:
-          obsfile: Data/truth.obs3d.nc
+          obsfile: Data/truth.obs_6h.nc
         obsdataout:
           obsfile: Data/3dfgat.obs4d.nc
         obs type: Stream
@@ -39,7 +39,7 @@ cost function:
         obs type: Wind
       obs space:
         obsdatain:
-          obsfile: Data/truth.obs3d.nc
+          obsfile: Data/truth.obs_6h.nc
         obsdataout:
           obsfile: Data/3dfgat.obs4d.nc
         obs type: Wind
@@ -49,7 +49,7 @@ cost function:
         obs type: WSpeed
       obs space:
         obsdatain:
-          obsfile: Data/truth.obs3d.nc
+          obsfile: Data/truth.obs_6h.nc
         obsdataout:
           obsfile: Data/3dfgat.obs4d.nc
         obs type: WSpeed

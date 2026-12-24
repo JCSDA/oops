@@ -3,14 +3,14 @@ geometry:
   ny: 20
   depths: [4500.0, 5500.0]
 initial condition:
-  date: 2010-01-01T00:00:00Z
-  filename: Data/forecast.ens.1.2009-12-31T00:00:00Z.P1D.nc
+  date: 2010-01-01T03:00:00Z
+  filename: Data/forecast.ens.1.2009-12-31T00:00:00Z.P1DT3H.nc
 model:
   name: QG
   tstep: PT1H
 forecast length: PT12H
 time window:
-  begin: 2010-01-01T00:00:00Z
+  begin: 2010-01-01T03:00:00Z
   length: PT12H
 observations:
   observers:
@@ -18,7 +18,7 @@ observations:
       obs type: Stream
     obs space:
       obsdatain:
-        obsfile: Data/truth.obs4d_12h.nc
+        obsfile: Data/truth.obs_12h.nc
       obsdataout:
         obsfile: Data/mem001.ens_hofx.obs4d_12h.ens.1.nc
       obs type: Stream
@@ -26,7 +26,7 @@ observations:
       obs type: Wind
     obs space:
       obsdatain:
-        obsfile: Data/truth.obs4d_12h.nc
+        obsfile: Data/truth.obs_12h.nc
       obsdataout:
         obsfile: Data/mem001.ens_hofx.obs4d_12h.ens.1.nc
       obs type: Wind
@@ -34,7 +34,7 @@ observations:
       obs type: WSpeed
     obs space:
       obsdatain:
-        obsfile: Data/truth.obs4d_12h.nc
+        obsfile: Data/truth.obs_12h.nc
       obsdataout:
         obsfile: Data/mem001.ens_hofx.obs4d_12h.ens.1.nc
       obs type: WSpeed

@@ -26,7 +26,7 @@ observations:
     - lengthscale: .1
     obs space:
       obsdatain:
-        obsfile: Data/truth3d.2010-01-02T00:00:00Z.obt
+        obsfile: Data/truth_6h.2010-01-02T00:00:00Z.obt
     obs operator: {}
 
 local ensemble DA:

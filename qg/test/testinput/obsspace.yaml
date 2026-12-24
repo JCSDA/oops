@@ -1,13 +1,13 @@
 time window:
-  begin: 2010-01-01T00:00:00Z
-  end: 2010-01-02T00:00:00Z
+  begin: 2010-01-01T03:00:00Z
+  end: 2010-01-02T03:00:00Z
 
 observations:
 - obs error:
     covariance model: diagonal
   obs space:
     obsdatain:
-      obsfile: Data/truth.obs4d_24h.nc
+      obsfile: Data/truth.obs_12h.nc
     obsdataout:
       obsfile: Data/interface.obs4d_24h.nc
     obs type: Stream
@@ -21,7 +21,7 @@ observations:
     covariance model: diagonal
   obs space:
     obsdatain:
-      obsfile: Data/truth.obs4d_24h.nc
+      obsfile: Data/truth.obs_12h.nc
     obsdataout:
       obsfile: Data/interface.obs4d_24h.nc
     obs type: Wind
@@ -35,7 +35,7 @@ observations:
     covariance model: diagonal
   obs space:
     obsdatain:
-      obsfile: Data/truth.obs4d_24h.nc
+      obsfile: Data/truth.obs_12h.nc
     obsdataout:
       obsfile: Data/interface.obs4d_24h.nc
     obs type: WSpeed

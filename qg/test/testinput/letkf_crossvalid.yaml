@@ -1,5 +1,5 @@
 time window:
-  begin: &date_bgn 2010-01-01T00:00:00Z
+  begin: &date_bgn 2010-01-01T03:00:00Z
   length: PT12H
 
 geometry:
@@ -13,11 +13,11 @@ background:
     template:
       states:
       - date: *date_bgn
-        filename: Data/forecast.ens.%mem%.2009-12-31T00:00:00Z.P1D.nc
-      - date: &date_mid 2010-01-01T06:00:00Z
-        filename: Data/forecast.ens.%mem%.2009-12-31T00:00:00Z.P1DT6H.nc
-      - date: &date_end 2010-01-01T12:00:00Z
-        filename: Data/forecast.ens.%mem%.2009-12-31T00:00:00Z.P1DT12H.nc
+        filename: Data/forecast.ens.%mem%.2009-12-31T00:00:00Z.P1DT3H.nc
+      - date: &date_mid 2010-01-01T09:00:00Z
+        filename: Data/forecast.ens.%mem%.2009-12-31T00:00:00Z.P1DT9H.nc
+      - date: &date_end 2010-01-01T15:00:00Z
+        filename: Data/forecast.ens.%mem%.2009-12-31T00:00:00Z.P1DT15H.nc
     pattern: %mem%
     nmembers: 10
 
@@ -29,7 +29,7 @@ observations:
       obs type: Stream
     obs space:
       obsdatain:
-        obsfile: Data/truth.obs4d_12h.nc
+        obsfile: Data/truth.obs_12h.nc
       obsdataout:
         obsfile: Data/letkf-crossvalid.obs4d_12h.nc
       obs type: Stream
@@ -41,7 +41,7 @@ observations:
       obs type: Wind
     obs space:
       obsdatain:
-        obsfile: Data/truth.obs4d_12h.nc
+        obsfile: Data/truth.obs_12h.nc
       obsdataout:
         obsfile: Data/letkf-crossvalid.obs4d_12h.nc
       obs type: Wind
@@ -53,7 +53,7 @@ observations:
       obs type: WSpeed
     obs space:
       obsdatain:
-        obsfile: Data/truth.obs4d_12h.nc
+        obsfile: Data/truth.obs_12h.nc
       obsdataout:
         obsfile: Data/letkf-crossvalid.obs4d_12h.nc
       obs type: WSpeed

@@ -26,7 +26,7 @@ cost function:
         obs perturbations amplitude: 0.2
       obs space:
         obsdatain:
-          obsfile: Data/truth3d.2010-01-02T00:00:00Z.obt
+          obsfile: Data/truth_6h.2010-01-02T00:00:00Z.obt
         obsdataout:
           obsfile: Data/mem004.eda_3dfgat.2010-01-02T00:00:00Z.obt
         obs perturbations seed: 4

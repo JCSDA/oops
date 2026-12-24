@@ -1,5 +1,5 @@
 time window:
-  begin: &date_bgn 2010-01-01T00:00:00Z
+  begin: &date_bgn 2010-01-01T03:00:00Z
   length: PT12H
 
 geometry:
@@ -7,12 +7,12 @@ geometry:
   ny: 20
   depths: [4500.0, 5500.0]
 
-# update (and use for H(x)) one state at 00Z
+# update (and use for H(x)) one state at 03Z
 background:
   members from template:
     template:
       date: *date_bgn
-      filename: Data/forecast.ens.%mem%.2009-12-31T00:00:00Z.P1D.nc
+      filename: Data/forecast.ens.%mem%.2009-12-31T00:00:00Z.P1DT3H.nc
     pattern: %mem%
     nmembers: 10
 
@@ -24,7 +24,7 @@ observations:
       obs type: Stream
     obs space:
       obsdatain:
-        obsfile: Data/truth.obs4d_12h.nc
+        obsfile: Data/truth.obs_12h.nc
       obsdataout:
         obsfile: Data/getkf.obs4d_12h.nc
       obs type: Stream
@@ -36,7 +36,7 @@ observations:
       obs type: Wind
     obs space:
       obsdatain:
-        obsfile: Data/truth.obs4d_12h.nc
+        obsfile: Data/truth.obs_12h.nc
       obsdataout:
         obsfile: Data/getkf.obs4d_12h.nc
       obs type: Wind
@@ -48,7 +48,7 @@ observations:
       obs type: WSpeed
     obs space:
       obsdatain:
-        obsfile: Data/truth.obs4d_12h.nc
+        obsfile: Data/truth.obs_12h.nc
       obsdataout:
         obsfile: Data/getkf.obs4d_12h.nc
       obs type: WSpeed

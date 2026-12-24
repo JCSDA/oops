@@ -4,8 +4,8 @@ geometry:
   depths: [500, 1000, 1500, 3000, 4000]
   perturbed heating: 0.1
 initial condition:
-  date: 2010-01-01T00:00:00Z
-  filename: Data/forecast_5level_pert.fc.2009-12-31T00:00:00Z.P1D.nc
+  date: 2010-01-01T03:00:00Z
+  filename: Data/forecast_5level_pert.fc.2009-12-31T00:00:00Z.P1DT3H.nc
 background error:
   covariance model: QgError
   horizontal_length_scale: 1.0e6
@@ -38,7 +38,7 @@ linear model:
     influence region size: 3
     time window:
       length: PT24H
-      begin: 2010-01-01T00:00:00Z
+      begin: 2010-01-01T03:00:00Z
     input:
       base filepath: Data/hybrid_linear_model_coeffs
       one file per task: true
@@ -49,5 +49,5 @@ linear model test:
   tolerance AD: 1.0e-12
   tolerance TL: 1.0e-6
 time window:
-  begin: 2010-01-01T00:00:00Z
-  end: 2010-01-02T00:00:00Z
+  begin: 2010-01-01T03:00:00Z
+  end: 2010-01-02T03:00:00Z

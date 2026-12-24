@@ -11,7 +11,7 @@ background error:
   date: 2010-01-01T00:00:00Z
   length_scale: 1.0
   standard_deviation: 0.6
-forecast length: PT27H
+forecast length: P1D
 initial condition:
   date: 2010-01-01T00:00:00Z
   filename: Data/forecast.an.2010-01-01T00:00:00Z.l95

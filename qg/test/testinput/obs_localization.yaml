@@ -4,15 +4,15 @@ geometry:
   depths: [4500.0, 5500.0]
 
 time window:
-  begin: 2010-01-01T00:00:00Z
-  end: 2010-01-02T00:00:00Z
+  begin: 2010-01-01T03:00:00Z
+  end: 2010-01-02T03:00:00Z
 
 observations:
 - obs error:
     covariance model: diagonal
   obs space:
     obsdatain:
-      obsfile: Data/truth.obs4d_24h.nc
+      obsfile: Data/truth.obs_12h.nc
     obs type: Stream
   obs operator:
     obs type: Stream
@@ -28,31 +28,31 @@ observations:
     covariance model: diagonal
   obs space:
     obsdatain:
-      obsfile: Data/truth.obs4d_24h.nc
+      obsfile: Data/truth.obs_12h.nc
     obs type: Wind
   obs operator:
     obs type: Wind
   obs localizations:
   - lengthscale: 1.e8
-    reference local nobs: [800]
+    reference local nobs: [160]
     reference gridpoints:
       lons: [-175.5]
       lats: [5.623]
       depths: [0.0]
-    reference rms: [0.940995]
+    reference rms: [0.935968]
 - obs error:
     covariance model: diagonal
   obs space:
     obsdatain:
-      obsfile: Data/truth.obs4d_24h.nc
+      obsfile: Data/truth.obs_12h.nc
     obs type: WSpeed
   obs operator:
     obs type: WSpeed
   obs localizations:
   - lengthscale: 5.e6
-    reference local nobs: [48]
+    reference local nobs: [60]
     reference gridpoints:
       lons: [-175.5]
       lats: [5.623]
       depths: [0.0]
-    reference rms: [0.216454]
+    reference rms: [0.272392]

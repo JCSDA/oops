@@ -7,22 +7,24 @@ model:
 initial condition:
   date: 2010-01-01T03:00:00Z
   filename: Data/truth.fc.2010-01-01T00:00:00Z.PT3H.l95
-forecast length: PT12H
+forecast length: P1D
 
 time window:
   begin: 2010-01-01T03:00:00Z
-  length: PT12H
+  length: P1D
 observations:
   observers:
   - obs space:
       obsdataout:
-        obsfile: Data/truth4d.2010-01-01T12:00:00Z.obt
+        obsfile: Data/biased.2010-01-02T00:00:00Z.obt
       generate:
-        obs_density: 10
+        obs_density: 20
         obs_error: 0.4
-        obs_frequency: PT1H30M
+        obs_frequency: PT3H
     obs operator: {}
+    obs bias:
+      bias: 0.6
 make obs: true
 
 test:
-  reference filename: testoutput/makeobs4d12h.test
+  reference filename: testoutput/makeobs_bias_24h.test

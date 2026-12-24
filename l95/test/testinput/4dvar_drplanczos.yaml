@@ -23,7 +23,7 @@ cost function:
     - obs operator: {}
       obs space:
         obsdatain:
-          obsfile: Data/truth4d.2010-01-02T00:00:00Z.obt
+          obsfile: Data/truth_24h.2010-01-02T00:00:00Z.obt
         obsdataout:
           obsfile: Data/4dvar_drplanczos.2010-01-02T00:00:00Z.obt
       obs error:

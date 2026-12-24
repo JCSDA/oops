@@ -1,18 +1,18 @@
 time window:
-  begin: 2010-01-01T00:00:00Z
+  begin: 2010-01-01T03:00:00Z
   length: PT12H
 geometry:
   nx: 40
   ny: 20
   depths: [4500.0, 5500.0]
 state:
-  date: 2010-01-01T06:00:00Z
-  filename: Data/truth.fc.2009-12-15T00:00:00Z.P17DT6H.nc
+  date: 2010-01-01T09:00:00Z
+  filename: Data/truth.fc.2009-12-15T00:00:00Z.P17DT9H.nc
 observations:
   observers:
   - obs space:
       obsdatain:
-        obsfile: Data/truth.obs4d_12h.nc
+        obsfile: Data/truth.obs_12h.nc
       obsdataout:
         obsfile: Data/hofx3d.obs4d_12h.nc
       obs type: Stream
@@ -20,7 +20,7 @@ observations:
       obs type: Stream
   - obs space:
       obsdatain:
-        obsfile: Data/truth.obs4d_12h.nc
+        obsfile: Data/truth.obs_12h.nc
       obsdataout:
         obsfile: Data/hofx3d.obs4d_12h.nc
       obs type: Wind
@@ -28,7 +28,7 @@ observations:
       obs type: Wind
   - obs space:
       obsdatain:
-        obsfile: Data/truth.obs4d_12h.nc
+        obsfile: Data/truth.obs_12h.nc
       obsdataout:
         obsfile: Data/hofx3d.obs4d_12h.nc
       obs type: WSpeed

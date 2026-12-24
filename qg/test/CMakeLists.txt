@@ -102,13 +102,12 @@ list( APPEND qg_testinput
   testinput/linear_variable_change.yaml
   testinput/localization.yaml
   testinput/locations.yaml
-  testinput/make_obs_3d.yaml
-  testinput/make_obs_4d_12h.yaml
-  testinput/make_obs_4d_24h.yaml
-  testinput/make_obs_4d_24h_5level_pert.yaml
-  testinput/make_obs_4d_biased.yaml
+  testinput/make_obs_6h.yaml
+  testinput/make_obs_12h.yaml
+  testinput/make_obs_24h.yaml
+  testinput/make_obs_12h_5level_pert.yaml
+  testinput/make_obs_12h_biased.yaml
   testinput/make_1obs_3d.yaml
-  testinput/make_1obs_4d_12h.yaml
   testinput/model.yaml
   testinput/modelauxcovariance.yaml
   testinput/modelauxincrement.yaml
@@ -202,13 +201,12 @@ list( APPEND qg_testoutput
   testoutput/hybridgain_increment.test
   testoutput/letkf.test
   testoutput/letkf_crossvalid.test
-  testoutput/make_obs_3d.test
-  testoutput/make_obs_4d_12h.test
-  testoutput/make_obs_4d_24h.test
-  testoutput/make_obs_4d_24h_5level_pert.test
-  testoutput/make_obs_4d_biased.test
+  testoutput/make_obs_6h.test
+  testoutput/make_obs_12h.test
+  testoutput/make_obs_24h.test
+  testoutput/make_obs_12h_5level_pert.test
+  testoutput/make_obs_12h_biased.test
   testoutput/make_1obs_3d.test
-  testoutput/make_1obs_4d_12h.test
   testoutput/rescale_ens_perts.test
   testoutput/sequential_enkf.test
   testoutput/tlm_toolbox_adjoint_test.test
@@ -246,7 +244,7 @@ file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/Data)
 
 
 #####################################################################
-# truth and make_obs_4d_24h are required for interface tests
+# truth and make_obs_12h are required for interface tests
 #####################################################################
 
 ecbuild_add_test( TARGET oops_qg_truth
@@ -259,15 +257,21 @@ ecbuild_add_test( TARGET oops_qg_truth_5level_pert
                   ARGS testinput/truth_5level_pert.yaml
                   COMMAND qg_forecast.x )
 
-ecbuild_add_test( TARGET oops_qg_make_obs_4d_24h
+ecbuild_add_test( TARGET oops_qg_make_obs_24h
                   OMP 2
-                  ARGS testinput/make_obs_4d_24h.yaml
+                  ARGS testinput/make_obs_24h.yaml
                   COMMAND  qg_hofx.x
                   TEST_DEPENDS oops_qg_truth )
 
-ecbuild_add_test( TARGET oops_qg_make_obs_4d_24h_5level_pert
+ecbuild_add_test( TARGET oops_qg_make_obs_12h
                   OMP 2
-                  ARGS testinput/make_obs_4d_24h_5level_pert.yaml
+                  ARGS testinput/make_obs_12h.yaml
+                  COMMAND  qg_hofx.x
+                  TEST_DEPENDS oops_qg_truth )
+
+ecbuild_add_test( TARGET oops_qg_make_obs_12h_5level_pert
+                  OMP 2
+                  ARGS testinput/make_obs_12h_5level_pert.yaml
                   COMMAND  qg_hofx.x
                   TEST_DEPENDS oops_qg_truth_5level_pert )
 
@@ -291,7 +295,7 @@ ecbuild_add_test( TARGET  oops_qg_geovals
                   SOURCES executables/TestGeoVaLs.cc
                   ARGS    "testinput/geovals.yaml"
                   LIBS    qg
-                  TEST_DEPENDS oops_qg_make_obs_4d_24h )
+                  TEST_DEPENDS oops_qg_make_obs_12h )
 
 ecbuild_add_test( TARGET  oops_qg_state
                   SOURCES executables/TestState.cc
@@ -374,67 +378,67 @@ ecbuild_add_test( TARGET oops_qg_obsspace
                   SOURCES executables/TestObsSpace.cc
                   ARGS "testinput/obsspace.yaml"
                   LIBS    qg
-                  TEST_DEPENDS oops_qg_make_obs_4d_24h )
+                  TEST_DEPENDS oops_qg_make_obs_12h )
 
 ecbuild_add_test( TARGET oops_qg_obsvector
                   SOURCES executables/TestObsVector.cc
                   ARGS "testinput/obsvector.yaml"
                   LIBS    qg
-                  TEST_DEPENDS oops_qg_make_obs_4d_24h )
+                  TEST_DEPENDS oops_qg_make_obs_12h )
 
 ecbuild_add_test( TARGET oops_qg_obsdatavector
                   SOURCES executables/TestObsDataVector.cc
                   ARGS "testinput/obsdatavector.yaml"
                   LIBS    qg
-                  TEST_DEPENDS oops_qg_make_obs_4d_24h )
+                  TEST_DEPENDS oops_qg_make_obs_12h )
 
 ecbuild_add_test( TARGET  oops_qg_obsoperator
                   SOURCES executables/TestObsOperator.cc
                   ARGS    "testinput/obsoperator.yaml"
                   LIBS    qg
-                  TEST_DEPENDS oops_qg_make_obs_4d_24h )
+                  TEST_DEPENDS oops_qg_make_obs_12h )
 
 ecbuild_add_test( TARGET  oops_qg_linear_obsoperator
                   SOURCES executables/TestLinearObsOperator.cc
                   ARGS    "testinput/linear_obsoperator.yaml"
                   LIBS    qg
-                  TEST_DEPENDS oops_qg_make_obs_4d_24h )
+                  TEST_DEPENDS oops_qg_make_obs_12h )
 
 ecbuild_add_test( TARGET oops_qg_obserror_covariance
                   SOURCES executables/TestObsErrorCovariance.cc
                   ARGS "testinput/obserror_covariance.yaml"
                   LIBS    qg
-                  TEST_DEPENDS oops_qg_make_obs_4d_24h )
+                  TEST_DEPENDS oops_qg_make_obs_12h )
 
 ecbuild_add_test( TARGET  oops_qg_obs_aux
                   SOURCES executables/TestObsAuxControl.cc
                   ARGS    "testinput/obs_aux.yaml"
                   LIBS    qg
-                  TEST_DEPENDS oops_qg_make_obs_4d_24h )
+                  TEST_DEPENDS oops_qg_make_obs_12h )
 
 ecbuild_add_test( TARGET  oops_qg_obs_aux_increment
                   SOURCES executables/TestObsAuxIncrement.cc
                   ARGS    "testinput/obs_aux_increment.yaml"
                   LIBS    qg
-                  TEST_DEPENDS oops_qg_make_obs_4d_24h )
+                  TEST_DEPENDS oops_qg_make_obs_12h )
 
 ecbuild_add_test( TARGET  oops_qg_obs_aux_covariance
                   SOURCES executables/TestObsAuxCovariance.cc
                   ARGS    "testinput/obs_aux_covariance.yaml"
                   LIBS    qg
-                  TEST_DEPENDS oops_qg_make_obs_4d_24h )
+                  TEST_DEPENDS oops_qg_make_obs_12h )
 
 ecbuild_add_test( TARGET  oops_qg_obs_iterator
                   SOURCES executables/TestObsIterator.cc
                   ARGS    "testinput/obs_iterator.yaml"
                   LIBS    qg
-                  TEST_DEPENDS oops_qg_make_obs_4d_24h )
+                  TEST_DEPENDS oops_qg_make_obs_12h )
 
 ecbuild_add_test( TARGET  oops_qg_obs_localization
                   SOURCES executables/TestObsLocalization.cc
                   ARGS    "testinput/obs_localization.yaml"
                   LIBS    qg
-                  TEST_DEPENDS oops_qg_make_obs_4d_24h )
+                  TEST_DEPENDS oops_qg_make_obs_12h )
 
 ecbuild_add_test( TARGET  oops_qg_localization
                   SOURCES executables/TestLocalization.cc
@@ -486,21 +490,15 @@ ecbuild_add_test( TARGET oops_qg_forecast_5level_pert
 # obs-related tests
 #####################################################################
 
-ecbuild_add_test( TARGET oops_qg_make_obs_3d
+ecbuild_add_test( TARGET oops_qg_make_obs_6h
                   OMP 2
-                  ARGS testinput/make_obs_3d.yaml
+                  ARGS testinput/make_obs_6h.yaml
                   COMMAND  qg_hofx.x
                   TEST_DEPENDS oops_qg_truth )
 
-ecbuild_add_test( TARGET oops_qg_make_obs_4d_12h
+ecbuild_add_test( TARGET oops_qg_make_obs_12h_biased
                   OMP 2
-                  ARGS testinput/make_obs_4d_12h.yaml
-                  COMMAND  qg_hofx.x
-                  TEST_DEPENDS oops_qg_truth )
-
-ecbuild_add_test( TARGET oops_qg_make_obs_4d_biased
-                  OMP 2
-                  ARGS testinput/make_obs_4d_biased.yaml
+                  ARGS testinput/make_obs_12h_biased.yaml
                   COMMAND  qg_hofx.x
                   TEST_DEPENDS oops_qg_truth )
 
@@ -508,29 +506,23 @@ ecbuild_add_test( TARGET oops_qg_hofx
                   OMP 2
                   ARGS testinput/hofx.yaml
                   COMMAND  qg_hofx.x
-                  TEST_DEPENDS oops_qg_make_obs_4d_12h )
+                  TEST_DEPENDS oops_qg_make_obs_12h )
 
 ecbuild_add_test( TARGET oops_qg_hofx_tinterp
                   OMP 2
                   ARGS testinput/hofx_tinterp.yaml
                   COMMAND  qg_hofx.x
-                  TEST_DEPENDS oops_qg_make_obs_4d_12h )
+                  TEST_DEPENDS oops_qg_make_obs_12h )
 
 ecbuild_add_test( TARGET oops_qg_hofx3d
                   OMP 2
                   ARGS testinput/hofx3d.yaml
                   COMMAND  qg_hofx3d.x
-                  TEST_DEPENDS oops_qg_make_obs_4d_12h )
+                  TEST_DEPENDS oops_qg_make_obs_12h )
 
 ecbuild_add_test( TARGET oops_qg_make_1obs_3d
                   OMP 2
                   ARGS testinput/make_1obs_3d.yaml
-                  COMMAND  qg_hofx.x
-                  TEST_DEPENDS oops_qg_truth )
-
-ecbuild_add_test( TARGET oops_qg_make_1obs_4d_12h
-                  OMP 2
-                  ARGS testinput/make_1obs_4d_12h.yaml
                   COMMAND  qg_hofx.x
                   TEST_DEPENDS oops_qg_truth )
 
@@ -597,7 +589,7 @@ ecbuild_add_test( TARGET oops_qg_ens_hofx
                   COMMAND ${CMAKE_BINARY_DIR}/bin/qg_ens_hofx.x
                   ARGS testinput/ens_hofx.yaml testoutput/ens_hofx.log.out
                   DEPENDS qg_ens_hofx.x
-                  TEST_DEPENDS oops_qg_gen_ens_pert_B oops_qg_make_obs_4d_12h )
+                  TEST_DEPENDS oops_qg_gen_ens_pert_B oops_qg_make_obs_12h )
 
 ecbuild_add_test( TARGET oops_qg_ens_mean_variance
                   OMP 2
@@ -722,40 +714,40 @@ ecbuild_add_test( TARGET oops_qg_3dvar_1obs_loc_3d_inflation_value
                   TEST_DEPENDS oops_qg_forecast oops_qg_make_1obs_3d oops_qg_gen_ens_pert_B )
 
 ecbuild_add_test( TARGET oops_qg_4densvar_1obs_loc_4d_fast
-                  MPI 13
+                  MPI 7
                   ARGS testinput/4densvar_1obs_loc_4d_fast.yaml
                   COMMAND  qg_4dvar.x
-                  TEST_DEPENDS oops_qg_forecast oops_qg_gen_ens_pert_B oops_qg_make_1obs_4d_12h )
+                  TEST_DEPENDS oops_qg_forecast oops_qg_gen_ens_pert_B oops_qg_make_1obs_3d )
 
 ecbuild_add_test( TARGET oops_qg_4densvar_1obs_loc_4d_aggressive
-                  MPI 13
+                  MPI 7
                   ARGS testinput/4densvar_1obs_loc_4d_aggressive.yaml
                   COMMAND  qg_4dvar.x
-                  TEST_DEPENDS oops_qg_forecast oops_qg_gen_ens_pert_B oops_qg_make_1obs_4d_12h )
+                  TEST_DEPENDS oops_qg_forecast oops_qg_gen_ens_pert_B oops_qg_make_1obs_3d )
 
 ecbuild_add_test( TARGET oops_qg_4densvar_1obs_loc_4d_standard
-                  MPI 13
+                  MPI 7
                   ARGS testinput/4densvar_1obs_loc_4d_standard.yaml
                   COMMAND  qg_4dvar.x
-                  TEST_DEPENDS oops_qg_forecast oops_qg_gen_ens_pert_B oops_qg_make_1obs_4d_12h )
+                  TEST_DEPENDS oops_qg_forecast oops_qg_gen_ens_pert_B oops_qg_make_1obs_3d )
 
 ecbuild_add_test( TARGET oops_qg_4densvar_1obs_loc_4d_time_decay_fast
-                  MPI 13
+                  MPI 7
                   ARGS testinput/4densvar_1obs_loc_4d_time_decay_fast.yaml
                   COMMAND  qg_4dvar.x
-                  TEST_DEPENDS oops_qg_forecast oops_qg_gen_ens_pert_B oops_qg_make_1obs_4d_12h )
+                  TEST_DEPENDS oops_qg_forecast oops_qg_gen_ens_pert_B oops_qg_make_1obs_3d )
 
 ecbuild_add_test( TARGET oops_qg_4densvar_1obs_loc_4d_time_decay_standard
-                  MPI 13
+                  MPI 7
                   ARGS testinput/4densvar_1obs_loc_4d_time_decay_standard.yaml
                   COMMAND  qg_4dvar.x
-                  TEST_DEPENDS oops_qg_forecast oops_qg_gen_ens_pert_B oops_qg_make_1obs_4d_12h )
+                  TEST_DEPENDS oops_qg_forecast oops_qg_gen_ens_pert_B oops_qg_make_1obs_3d )
 
 ecbuild_add_test( TARGET oops_qg_4densvar_1obs_no_loc
-                  MPI 13
+                  MPI 7
                   ARGS testinput/4densvar_1obs_no_loc.yaml
                   COMMAND  qg_4dvar.x
-                  TEST_DEPENDS oops_qg_forecast oops_qg_gen_ens_pert_B oops_qg_make_1obs_4d_12h )
+                  TEST_DEPENDS oops_qg_forecast oops_qg_gen_ens_pert_B oops_qg_make_1obs_3d )
 
 #####################################################################
 # 3d variational tests
@@ -765,13 +757,13 @@ ecbuild_add_test( TARGET oops_qg_3densvar
                   OMP 2
                   ARGS testinput/3densvar.yaml
                   COMMAND  qg_4dvar.x
-                  TEST_DEPENDS oops_qg_forecast oops_qg_gen_ens_pert_B oops_qg_make_obs_3d )
+                  TEST_DEPENDS oops_qg_forecast oops_qg_gen_ens_pert_B oops_qg_make_obs_6h )
 
 ecbuild_add_test( TARGET oops_qg_3dvar
                   OMP 2
                   ARGS testinput/3dvar.yaml
                   COMMAND  qg_4dvar.x
-                  TEST_DEPENDS oops_qg_forecast oops_qg_make_obs_3d )
+                  TEST_DEPENDS oops_qg_forecast oops_qg_make_obs_6h )
 
 ecbuild_add_test( TARGET oops_qg_3dvar_fc_from_an
                   OMP 2
@@ -785,37 +777,37 @@ ecbuild_add_test( TARGET oops_qg_3dvar_change_var
                   OMP 2
                   ARGS testinput/3dvar_change_var.yaml
                   COMMAND  qg_4dvar.x
-                  TEST_DEPENDS oops_qg_forecast oops_qg_make_obs_3d )
+                  TEST_DEPENDS oops_qg_forecast oops_qg_make_obs_6h )
 
 ecbuild_add_test( TARGET oops_qg_3dvar_full_inverse
                   OMP 2
                   ARGS testinput/3dvar_full_inverse.yaml
                   COMMAND  qg_4dvar.x
-                  TEST_DEPENDS oops_qg_forecast oops_qg_make_obs_3d )
+                  TEST_DEPENDS oops_qg_forecast oops_qg_make_obs_6h )
 
 ecbuild_add_test( TARGET oops_qg_3dvar_hybrid
                   OMP 2
                   ARGS testinput/3dvar_hybrid.yaml
                   COMMAND  qg_4dvar.x
-                  TEST_DEPENDS oops_qg_forecast oops_qg_gen_ens_pert_B oops_qg_make_obs_3d )
+                  TEST_DEPENDS oops_qg_forecast oops_qg_gen_ens_pert_B oops_qg_make_obs_6h )
 
 ecbuild_add_test( TARGET oops_qg_3dvar_hybrid_wo_jb_lastj_evaluation
                   OMP 2
                   ARGS testinput/3dvar_hybrid_wo_jb_lastj_evaluation.yaml
                   COMMAND  qg_4dvar.x
-                  TEST_DEPENDS oops_qg_forecast oops_qg_gen_ens_pert_B oops_qg_make_obs_3d )
+                  TEST_DEPENDS oops_qg_forecast oops_qg_gen_ens_pert_B oops_qg_make_obs_6h )
 
 ecbuild_add_test( TARGET oops_qg_3dfgat
                   OMP 2
                   ARGS testinput/3dfgat.yaml
                   COMMAND  qg_4dvar.x
-                  TEST_DEPENDS oops_qg_forecast oops_qg_make_obs_3d )
+                  TEST_DEPENDS oops_qg_forecast oops_qg_make_obs_6h )
 
 ecbuild_add_test( TARGET oops_qg_4dfgat
                   OMP 2
                   ARGS testinput/4dfgat.yaml
                   COMMAND  qg_4dvar.x
-                  TEST_DEPENDS oops_qg_forecast oops_qg_make_obs_3d )
+                  TEST_DEPENDS oops_qg_forecast oops_qg_make_obs_6h )
 
 #####################################################################
 # 4d variational tests
@@ -825,79 +817,79 @@ ecbuild_add_test( TARGET oops_qg_4densvar
                   MPI 7
                   ARGS testinput/4densvar.yaml
                   COMMAND  qg_4dvar.x
-                  TEST_DEPENDS oops_qg_forecast oops_qg_gen_ens_pert_B oops_qg_make_obs_4d_12h )
+                  TEST_DEPENDS oops_qg_forecast oops_qg_gen_ens_pert_B oops_qg_make_obs_6h )
 
 ecbuild_add_test( TARGET oops_qg_4densvar_hybrid
                   MPI 7
                   ARGS testinput/4densvar_hybrid.yaml
                   COMMAND  qg_4dvar.x
-                  TEST_DEPENDS oops_qg_forecast oops_qg_gen_ens_pert_B oops_qg_make_obs_4d_12h )
+                  TEST_DEPENDS oops_qg_forecast oops_qg_gen_ens_pert_B oops_qg_make_obs_6h )
 
 ecbuild_add_test( TARGET oops_qg_4dvar_dripcg
                   OMP 2
                   ARGS testinput/4dvar_dripcg.yaml
                   COMMAND  qg_4dvar.x
-                  TEST_DEPENDS oops_qg_forecast oops_qg_make_obs_4d_24h )
+                  TEST_DEPENDS oops_qg_forecast oops_qg_make_obs_12h )
 
 ecbuild_add_test( TARGET oops_qg_4dvar_drpcg_lmp
                   OMP 2
                   ARGS testinput/4dvar_drpcg_lmp.yaml
                   COMMAND  qg_4dvar.x
-                  TEST_DEPENDS oops_qg_forecast oops_qg_make_obs_4d_24h )
+                  TEST_DEPENDS oops_qg_forecast oops_qg_make_obs_12h )
 
 ecbuild_add_test( TARGET oops_qg_4dvar_drpfom
                   OMP 2
                   ARGS testinput/4dvar_drpfom.yaml
                   COMMAND  qg_4dvar.x
-                  TEST_DEPENDS oops_qg_forecast oops_qg_make_obs_4d_24h )
+                  TEST_DEPENDS oops_qg_forecast oops_qg_make_obs_12h )
 
 ecbuild_add_test( TARGET oops_qg_4dvar_drplanczos
                   OMP 2
                   ARGS testinput/4dvar_drplanczos.yaml
                   COMMAND  qg_4dvar.x
-                  TEST_DEPENDS oops_qg_forecast oops_qg_make_obs_4d_24h )
+                  TEST_DEPENDS oops_qg_forecast oops_qg_make_obs_12h )
 
 ecbuild_add_test( TARGET oops_qg_4dvar_drplanczos_hybrid
                   OMP 2
                   ARGS testinput/4dvar_drplanczos_hybrid.yaml
                   COMMAND  qg_4dvar.x
-                  TEST_DEPENDS oops_qg_forecast oops_qg_gen_ens_pert_B oops_qg_make_obs_4d_24h )
+                  TEST_DEPENDS oops_qg_forecast oops_qg_gen_ens_pert_B oops_qg_make_obs_12h )
 
 #ecbuild_add_test( TARGET oops_qg_4dvar_forcing
 #                  OMP 2
 #                  ARGS testinput/4dvar_forcing.yaml
 #                  COMMAND  qg_4dvar.x
-#                  TEST_DEPENDS oops_qg_forecast oops_qg_make_obs_4d_24h )
+#                  TEST_DEPENDS oops_qg_forecast oops_qg_make_obs_24h )
 
 ecbuild_add_test( TARGET oops_qg_4dvar_hybrid_linear_model
                   OMP 2
                   ARGS testinput/4dvar_hybrid_linear_model.yaml
                   COMMAND  qg_4dvar.x
-                  TEST_DEPENDS oops_qg_make_obs_4d_24h_5level_pert oops_qg_gen_htlm_subtimestep )
+                  TEST_DEPENDS oops_qg_make_obs_12h_5level_pert oops_qg_gen_htlm_subtimestep )
 
 ecbuild_add_test( TARGET oops_qg_4dvar_ipcg
                   OMP 2
                   ARGS testinput/4dvar_ipcg.yaml
                   COMMAND  qg_4dvar.x
-                  TEST_DEPENDS oops_qg_forecast oops_qg_make_obs_4d_24h )
+                  TEST_DEPENDS oops_qg_forecast oops_qg_make_obs_12h )
 
 ecbuild_add_test( TARGET oops_qg_4dvar_obs_biased
                   OMP 2
                   ARGS testinput/4dvar_obs_biased.yaml
                   COMMAND  qg_4dvar.x
-                  TEST_DEPENDS oops_qg_forecast oops_qg_make_obs_4d_biased )
+                  TEST_DEPENDS oops_qg_forecast oops_qg_make_obs_12h_biased )
 
 ecbuild_add_test( TARGET oops_qg_4dvar_rpcg
                   OMP 2
                   ARGS testinput/4dvar_rpcg.yaml
                   COMMAND  qg_4dvar.x
-                  TEST_DEPENDS oops_qg_forecast oops_qg_make_obs_4d_24h )
+                  TEST_DEPENDS oops_qg_forecast oops_qg_make_obs_12h )
 
 #ecbuild_add_test( TARGET oops_qg_4dvar_saddlepoint
 #                  MPI 2
 #                  ARGS testinput/4dvar_saddlepoint.yaml
 #                  COMMAND  qg_4dvar.x
-#                  TEST_DEPENDS oops_qg_forecast oops_qg_make_obs_4d_24h )
+#                  TEST_DEPENDS oops_qg_forecast oops_qg_make_obs_24h )
 
 #####################################################################
 # EDA tests
@@ -908,46 +900,46 @@ ecbuild_add_test( TARGET oops_qg_eda_3dfgat
                   COMMAND ${CMAKE_BINARY_DIR}/bin/qg_eda.x
                   ARGS testinput/eda_3dfgat.yaml
                   DEPENDS qg_eda.x
-                  TEST_DEPENDS oops_qg_forecast oops_qg_make_obs_3d )
+                  TEST_DEPENDS oops_qg_forecast oops_qg_make_obs_6h )
 
 ecbuild_add_test( TARGET oops_qg_eda_3dfgat_member_template
                   MPI    4
                   COMMAND ${CMAKE_BINARY_DIR}/bin/qg_templated_eda.x
                   ARGS testinput/eda_3dfgat_member_template.yaml
                   DEPENDS qg_eda.x
-                  TEST_DEPENDS oops_qg_forecast oops_qg_make_obs_3d )
+                  TEST_DEPENDS oops_qg_forecast oops_qg_make_obs_6h )
 
 ecbuild_add_test( TARGET oops_qg_eda_3dvar
                   MPI    2
                   COMMAND ${CMAKE_BINARY_DIR}/bin/qg_eda.x
                   ARGS testinput/eda_3dvar.yaml
                   DEPENDS qg_eda.x
-                  TEST_DEPENDS oops_qg_forecast oops_qg_make_obs_3d )
+                  TEST_DEPENDS oops_qg_forecast oops_qg_make_obs_6h )
 
 ecbuild_add_test( TARGET oops_qg_eda_4dvar
                   MPI    4
                   COMMAND ${CMAKE_BINARY_DIR}/bin/qg_eda.x
                   ARGS testinput/eda_4dvar.yaml
                   DEPENDS qg_eda.x
-                  TEST_DEPENDS oops_qg_forecast oops_qg_make_obs_4d_24h )
+                  TEST_DEPENDS oops_qg_forecast oops_qg_make_obs_12h )
 
 ecbuild_add_test( TARGET oops_qg_eda_3dvar_block
                   MPI    4
                   ARGS testinput/eda_3dvar_block.yaml
                   COMMAND qg_eda.x
-                  TEST_DEPENDS oops_qg_make_obs_3d oops_qg_gen_ens_pert_B )
+                  TEST_DEPENDS oops_qg_make_obs_6h oops_qg_gen_ens_pert_B )
 
 ecbuild_add_test( TARGET oops_qg_eda_3dvar_control_pert
                   MPI    5
                   ARGS testinput/eda_3dvar_control_pert.yaml
                   COMMAND qg_ControlPert.x
-                  TEST_DEPENDS oops_qg_forecast oops_qg_make_obs_3d oops_qg_gen_ens_pert_B)
+                  TEST_DEPENDS oops_qg_forecast oops_qg_make_obs_6h oops_qg_gen_ens_pert_B)
 
 ecbuild_add_test( TARGET oops_qg_eda_4dvar_control_pert
                   MPI    4
                   ARGS testinput/eda_4dvar_control_pert.yaml
                   COMMAND qg_ControlPert.x
-                  TEST_DEPENDS oops_qg_forecast oops_qg_make_obs_4d_24h oops_qg_gen_ens_pert_B)
+                  TEST_DEPENDS oops_qg_forecast oops_qg_make_obs_12h oops_qg_gen_ens_pert_B)
 
 #####################################################################
 # state-related tests
@@ -977,19 +969,19 @@ ecbuild_add_test( TARGET oops_qg_letkf
                   ARGS testinput/letkf.yaml
                   COMMAND  qg_etkf.x
                   OMP 2
-                  TEST_DEPENDS oops_qg_make_obs_4d oops_qg_gen_ens_pert_B )
+                  TEST_DEPENDS oops_qg_make_obs_12h oops_qg_gen_ens_pert_B )
 
 ecbuild_add_test( TARGET oops_qg_getkf
                   ARGS testinput/getkf.yaml
                   COMMAND  qg_etkf.x
                   OMP 2
-                  TEST_DEPENDS oops_qg_make_obs_4d oops_qg_gen_ens_pert_B )
+                  TEST_DEPENDS oops_qg_make_obs_12h oops_qg_gen_ens_pert_B )
 
 ecbuild_add_test( TARGET oops_qg_letkf_crossvalid
                   ARGS testinput/letkf_crossvalid.yaml
                   COMMAND  qg_etkf.x
                   OMP 2
-                  TEST_DEPENDS oops_qg_make_obs_4d oops_qg_gen_ens_pert_B )
+                  TEST_DEPENDS oops_qg_make_obs_12h oops_qg_gen_ens_pert_B )
 
 #####################################################################
 # Sequential EnKF tests
@@ -998,4 +990,4 @@ ecbuild_add_test( TARGET oops_qg_sequential_enkf
                   ARGS testinput/sequential_enkf.yaml
                   COMMAND qg_etkf.x
                   OMP 2
-                  TEST_DEPENDS oops_qg_make_obs_3d oops_qg_gen_ens_pert_B )
+                  TEST_DEPENDS oops_qg_make_obs_6h oops_qg_gen_ens_pert_B )

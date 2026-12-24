@@ -9,10 +9,10 @@ initial condition:
 model:
   name: QG
   tstep: PT10M
-forecast length: P1D
+forecast length: PT15H
 time window:
-  begin: 2010-01-01T00:00:00Z
-  length: P1D
+  begin: 2010-01-01T03:00:00Z
+  length: PT12H
 observations:
   obs perturbations: true
   observers:
@@ -22,7 +22,7 @@ observations:
       covariance model: diagonal
     obs space:
       obsdataout:
-        obsfile: Data/truth_5level_pert.obs4d_24h.nc
+        obsfile: Data/truth_5level_pert.obs_12h.nc
       obs type: Stream
       generate:
         begin: PT3H
@@ -32,14 +32,14 @@ observations:
         obs period: PT3H
     obs filtering:
       save geovals: true
-      filename: Data/truth_5level_pert.obs4d_24h.stream.gom
+      filename: Data/truth_5level_pert.obs_12h.stream.gom
   - obs operator:
       obs type: Wind
     obs error:
       covariance model: diagonal
     obs space:
       obsdataout:
-        obsfile: Data/truth_5level_pert.obs4d_24h.nc
+        obsfile: Data/truth_5level_pert.obs_12h.nc
       obs type: Wind
       generate:
         begin: PT6H
@@ -49,14 +49,14 @@ observations:
         obs period: PT6H
     obs filtering:
       save geovals: true
-      filename: Data/truth_5level_pert.obs4d_24h.wind.gom
+      filename: Data/truth_5level_pert.obs_12h.wind.gom
   - obs operator:
       obs type: WSpeed
     obs error:
       covariance model: diagonal
     obs space:
       obsdataout:
-        obsfile: Data/truth_5level_pert.obs4d_24h.nc
+        obsfile: Data/truth_5level_pert.obs_12h.nc
       obs type: WSpeed
       generate:
         begin: PT3H
@@ -66,9 +66,9 @@ observations:
         obs period: PT6H
     obs filtering:
       save geovals: true
-      filename: Data/truth_5level_pert.obs4d_24h.wspeed.gom
+      filename: Data/truth_5level_pert.obs_12h.wspeed.gom
 make obs: true
 prints:
   frequency: PT3H
 test:
-  reference filename: testoutput/make_obs_4d_24h_5level_pert.test
+  reference filename: testoutput/make_obs_12h_5level_pert.test

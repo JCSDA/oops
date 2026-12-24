@@ -8,60 +8,60 @@ initial condition:
 model:
   name: QG
   tstep: PT1H
-forecast length: P1D
+forecast length: PT15H
 time window:
-  begin: 2010-01-01T00:00:00Z
-  length: P1D
+  begin: 2010-01-01T03:00:00Z
+  length: PT12H
 observations:
   observers:
   - obs operator:
       obs type: Stream
     obs space:
       obsdataout:
-        obsfile: Data/truth.obs4d_24h.nc
+        obsfile: Data/truth.obs_12h.nc
       obs type: Stream
       generate:
-        begin: PT3H
+        begin: PT2H
         nval: 1
-        obs density: 100
+        obs density: 50
         obs error: 4.0e6
-        obs period: PT3H
+        obs period: PT2H
     obs filtering:
       save geovals: true
-      filename: Data/truth.obs4d_24h.stream.gom
+      filename: Data/truth.obs_12h.stream.gom
   - obs operator:
       obs type: Wind
     obs space:
       obsdataout:
-        obsfile: Data/truth.obs4d_24h.nc
+        obsfile: Data/truth.obs_12h.nc
       obs type: Wind
       generate:
-        begin: PT6H
+        begin: PT1H
         nval: 2
-        obs density: 100
+        obs density: 40
         obs error: 6.0
         obs period: PT6H
     obs filtering:
       save geovals: true
-      filename: Data/truth.obs4d_24h.wind.gom
+      filename: Data/truth.obs_12h.wind.gom
   - obs operator:
       obs type: WSpeed
     obs space:
       obsdataout:
-        obsfile: Data/truth.obs4d_24h.nc
+        obsfile: Data/truth.obs_12h.nc
       obs type: WSpeed
       generate:
-        begin: PT3H
+        begin: PT1H
         nval: 1
-        obs density: 100
+        obs density: 50
         obs error: 12.0
-        obs period: PT6H
+        obs period: PT2H
     obs filtering:
       save geovals: true
-      filename: Data/truth.obs4d_24h.wspeed.gom
+      filename: Data/truth.obs_12h.wspeed.gom
 make obs: true
 prints:
   frequency: PT3H
 
 test:
-  reference filename: testoutput/make_obs_4d_24h.test
+  reference filename: testoutput/make_obs_12h.test
