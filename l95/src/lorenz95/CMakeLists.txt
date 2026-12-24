@@ -46,8 +46,6 @@ set( _l95_srcs
         ObsDiags1D.h
         ObsErrorDiagonal95.cc
         ObsErrorDiagonal95.h
-        ObsFilter.cc
-        ObsFilter.h
         ObsIterator.cc
         ObsIterator.h
         ObsLocGC99.cc

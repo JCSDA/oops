@@ -16,16 +16,22 @@
 
 #include "eckit/config/Configuration.h"
 
+#include "eckit/config/LocalConfiguration.h"
+
+#include "model/ObsDataQG.h"
 #include "model/ObsSpaceQG.h"
 #include "model/ObsVecQG.h"
+#include "oops/base/ObsVariables.h"
+#include "oops/base/Variables.h"
 #include "oops/util/Logger.h"
 #include "oops/util/ObjectCounter.h"
 #include "oops/util/Printable.h"
 
 namespace qg {
+class GomQG;
+class ObsDiagsQG;
 class ObsSpaceQG;
 class ObsVecQG;
-struct QgObsTraits;
 
 class ObsErrorDiagQG : public util::Printable,
                        private boost::noncopyable,
@@ -37,34 +43,40 @@ class ObsErrorDiagQG : public util::Printable,
   ~ObsErrorDiagQG() {}
 
   void multiply(ObsVecQG &) const;
-
   void inverseMultiply(ObsVecQG &) const;
-
-  void update(const ObsVecQG &);
-
   void randomize(ObsVecQG &) const;
 
-  void save(const std::string &) const;
+  // QC
+  void preFilter(const eckit::Configuration &, const int);
+  void priorFilter(const GomQG &);
+  void postFilter(const GomQG &, const ObsVecQG &, const ObsVecQG &, const ObsDiagsQG &) {}
 
+  oops::Variables requiredVars() const {return novars_;}
+  oops::ObsVariables requiredHdiagnostics() const {return noobsvars_;}
+  void finalize();
+  void obsAppended() {}
+
+  // Get data
   double getRMSE() const;
-
   std::unique_ptr<ObsVecQG> getObsErrors() const;
-
   std::unique_ptr<ObsVecQG> getInverseVariance() const;
+  std::unique_ptr<ObsDataQG<int>> qcflags() const;
 
+  // Localized
   void localize(ObsVecQG &) const;
-
   int localDim() const;
-
   Eigen::MatrixXf localInverseMultiply(const Eigen::MatrixXf &zz) const;
-
   Eigen::VectorXd local_invVarR() const {return local_inverseVariance_;}
 
  private:
   void print(std::ostream &) const override;
 
+  const oops::Variables novars_;
+  const oops::ObsVariables noobsvars_;
   ObsVecQG stddev_;
   ObsVecQG inverseVariance_;
+  ObsDataQG<int> qcflags_;
+  eckit::LocalConfiguration filterConf_;
   mutable Eigen::VectorXd local_inverseVariance_;
   double pert_;
 };

@@ -22,7 +22,7 @@ observations:
         obs_error: 0.4
         obs_frequency: PT3H
     obs operator: {}
-    obs filtering:
+    obs filters:
       save geovals: true
       filename: Data/gom.l95
 make obs: true

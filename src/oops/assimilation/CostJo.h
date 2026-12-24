@@ -138,7 +138,6 @@ template<typename MODEL, typename OBS> class CostJo : public CostTermBase<MODEL,
   std::unique_ptr<Observations_> yobs_;
   std::unique_ptr<ObsErrors_> Rmat_;
   std::unique_ptr<Observers_> observers_;
-  std::vector<ObsDataInt_> qcflags_;
 
   /// Jo Gradient at first guess : \f$ R^{-1} (H(x_{fg})-y_{obs}) \f$.
   std::unique_ptr<Departures_> gradFG_;
@@ -163,10 +162,6 @@ CostJo<MODEL, OBS>::CostJo(const eckit::Configuration & joConf, const eckit::mpi
   const eckit::LocalConfiguration getValConf = joConf.getSubConfiguration("get values");
   observers_.reset(new Observers_(obspaces_, getValConf));
   Rmat_.reset(new ObsErrors_(obspaces_));
-  for (const std::shared_ptr<ObsSpace_> & obspace : obspaces_) {
-    ObsDataInt_ qcflags(*obspace, obspace->obsvariables());
-    qcflags_.push_back(qcflags);
-  }
   Log::trace() << "CostJo::CostJo" << std::endl;
 }
 
@@ -196,13 +191,13 @@ void CostJo<MODEL, OBS>::setPostProc(const CtrlVar_ & xx, const eckit::Configura
 template<typename MODEL, typename OBS>
 double CostJo<MODEL, OBS>::computeCost() {
   Log::trace() << "CostJo::computeCost start" << std::endl;
+  const int iter = currentConf_->getInt("iteration");
   bool firstOuterLoop = !yobs_;
-  bool lastOuterLoop =
-    (currentConf_->getInt("iteration") == currentConf_->getInt("total iterations"));
+  bool lastOuterLoop = (iter == currentConf_->getInt("total iterations"));
 
   // Obs, simulated obs and departures (held here for nice prints and diagnostics)
   Observations_ yeqv(obspaces_);
-  observers_->finalize(yeqv, qcflags_);
+  observers_->finalize(yeqv);
 
   if (firstOuterLoop) {
     yobs_.reset(new Observations_(obspaces_, "ObsValue"));
@@ -219,7 +214,7 @@ double CostJo<MODEL, OBS>::computeCost() {
   Departures_ ydep(yeqv - *yobs_);
   const std::string depname = firstOuterLoop ? "ombg"
                             : lastOuterLoop  ? "oman"
-                            : "innov" + currentConf_->getString("iteration");
+                            : "innov" + std::to_string(iter);
   Departures_ minusydep = ydep;
   minusydep *= (-1.0);
   minusydep.save(depname);
@@ -229,9 +224,10 @@ double CostJo<MODEL, OBS>::computeCost() {
   Rmat_->inverseMultiply(*gradFG_);
 
   // Print diagnostics
-  Log::info() << "Jo Observations:"              << yobs_->info(qcflags_, "Jo Obs :") << std::endl;
-  Log::info() << "Jo Observations Equivalent:"   <<   yeqv.info(qcflags_, "Jo H(x):") << std::endl;
-  Log::info() << "Jo Bias Corrected Departures:" <<   ydep.info(qcflags_, "Jo Dep :") << std::endl;
+  const std::vector<ObsDataInt_> & qcflags = Rmat_->qcflags();
+  Log::info() << "Jo Observations:"              << yobs_->info(qcflags, "Jo Obs :") << std::endl;
+  Log::info() << "Jo Observations Equivalent:"   <<   yeqv.info(qcflags, "Jo H(x):") << std::endl;
+  Log::info() << "Jo Bias Corrected Departures:" <<   ydep.info(qcflags, "Jo Dep :") << std::endl;
   Log::info() << "Jo Observations Errors:" << std::endl << *Rmat_ << std::endl;
 
   // Print Jo table
@@ -301,7 +297,7 @@ void CostJo<MODEL, OBS>::setPostProcTraj(const CtrlVar_ & xx, const eckit::Confi
 
 template<typename MODEL, typename OBS>
 void CostJo<MODEL, OBS>::computeCostTraj() {
-  obstlad_->finalizeTraj(qcflags_);
+  obstlad_->finalizeTraj(Rmat_->qcflags());
   Log::trace() << "CostJo::computeCostTraj done" << std::endl;
 }
 
@@ -441,9 +437,7 @@ void CostJo<MODEL, OBS>::applyContDaUpdate(const eckit::Configuration & cdaConfi
   obspaces_.updateObsSpaces(cdaConfig);
   yobs_->readAppended("ObsValue");
   observers_->updateObservers(cdaConfig);
-  for (auto & qc : qcflags_) {
-    qc.zeroAppended();
-  }
+  Rmat_->obsAppended();
 
   Log::trace() << "CostJo::applyContDaUpdate done" << std::endl;
 }

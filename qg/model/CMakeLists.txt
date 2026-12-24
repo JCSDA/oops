@@ -42,8 +42,6 @@ ObsDataQG.h
 ObsDiagsQG.h
 ObsErrorDiagQG.cc
 ObsErrorDiagQG.h
-ObsFilter.cc
-ObsFilter.h
 ObsIteratorQG.cc
 ObsIteratorQG.h
 ObsLocQG.cc

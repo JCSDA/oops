@@ -47,6 +47,9 @@ class ObsDataVector : public util::Printable,
   /// Constructor from \p other ObsVector. ObsDataVector is created with variables from ObsVector
   /// and assigned ObsVector values. This is only well defined for numeric DATATYPE.
   explicit ObsDataVector(ObsVector<OBS> & other);
+
+  explicit ObsDataVector(std::unique_ptr<ObsDataVec_>);
+
   /// Destructor (defined explicitly for timing and tracing)
   ~ObsDataVector();
 

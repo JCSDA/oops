@@ -127,8 +127,13 @@ void LinearEnsembleObservers<MODEL, OBS>::computeHofX(const StateSet_ & ens_xx,
   ObsEnsemble_ obsens(this->obspaces_, this->nens_);
   Observations_ y_mean_xb(this->obspaces_);
 
-  // Initialize R_ anew for each iteration
-  this->R_.reset(new ObsErrors_(this->obspaces_));
+  // Initialize R_ anew for each iteration, starting from the QC of the first iteration
+  eckit::LocalConfiguration rconf;
+  if (iteration > 0) {
+    rconf.set("initial obs error group", "EffectiveError0");
+    rconf.set("initial qc group", "EffectiveQC0");
+  }
+  this->R_.reset(new ObsErrors_(this->obspaces_, rconf));
 
   const std::vector<util::DateTime> times = ens_xx.times();
   const util::Duration flength = times[times.size() - 1] - times[0];
@@ -152,10 +157,6 @@ void LinearEnsembleObservers<MODEL, OBS>::computeHofX(const StateSet_ & ens_xx,
   config.set("save obs errors", true);
   config.set("save obs bias", true);
   config.set("iteration", std::to_string(iteration));
-  if (iteration > 0) {
-    config.set("initial obs error group", "EffectiveError0");
-    config.set("initial qc group", "EffectiveQC0");
-  }
 
   // run the model forecast on the ensemble mean and linearize the observer about this trajectory.
   // save obs errors and qc flags for H(mean(Xb)). The linear observer must be set up (and its

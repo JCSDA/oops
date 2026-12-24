@@ -16,18 +16,21 @@
 
 #include "eckit/config/Configuration.h"
 
-#include "lorenz95/ObsTable.h"
-#include "lorenz95/ObsVec1D.h"
+#include "oops/base/ObsVariables.h"
 #include "oops/base/ObsVector.h"
+#include "oops/base/Variables.h"
 #include "oops/util/ObjectCounter.h"
 #include "oops/util/Printable.h"
 
+#include "lorenz95/ObsData1D.h"
+#include "lorenz95/ObsTable.h"
+#include "lorenz95/ObsVec1D.h"
+
 namespace lorenz95 {
 
-  // Forward declarations
-  struct L95ObsTraits;
-  class ObsTable;
-  class ObsVec1D;
+// Forward declarations
+class ObsDiags1D;
+class GomL95;
 
 class ObsErrorDiagonal95 : public util::Printable,
                            private boost::noncopyable,
@@ -39,44 +42,52 @@ class ObsErrorDiagonal95 : public util::Printable,
   ~ObsErrorDiagonal95() {}
 
   void multiply(ObsVec1D &) const;
-
   void inverseMultiply(ObsVec1D &) const;
-
-  void update(const ObsVec1D &);
-
   void randomize(ObsVec1D &) const;
 
-  void save(const std::string &) const;
+  // QC
+  void preFilter(const eckit::Configuration &, const int);
+  void priorFilter(const GomL95 &);
+  void postFilter(const GomL95 &, const ObsVec1D &, const ObsVec1D &, const ObsDiags1D &);
 
+  oops::Variables requiredVars() const {return novars_;}
+  oops::ObsVariables requiredHdiagnostics() const {return noobsvars_;}
+  void finalize();
+  void obsAppended() {}   // to be implemented
+
+  // Get data
   double getRMSE() const;
-
   std::unique_ptr<ObsVec1D> getObsErrors() const;
-
   std::unique_ptr<ObsVec1D> getInverseVariance() const;
+  std::unique_ptr<ObsData1D<int>> qcflags() const;
 
+  // Localized
   void localize(ObsVec1D &) const;
-
   int localDim() const;
-
   Eigen::MatrixXf localInverseMultiply(const Eigen::MatrixXf &zz) const;
-
   Eigen::VectorXd local_invVarR() const {return local_inverseVariance_;}
 
  private:
   void print(std::ostream &) const override;
-
   void randomizeWithoutZeroEnsembleMean(ObsVec1D &) const;
-
   void randomizeWithZeroEnsembleMean(ObsVec1D &) const;
 
+  const oops::Variables novars_;
+  const oops::ObsVariables noobsvars_;
+  const ObsTable & obsdb_;
   ObsVec1D stddev_;
   ObsVec1D inverseVariance_;
+  ObsData1D<int> qcflags_;
+
+  eckit::LocalConfiguration filterConf_;
+
   mutable Eigen::VectorXd local_inverseVariance_;
 
   double pert_;
   int member_;
   int numberOfMembers_;
   bool zeroMeanPert_;
+  float threshold_;
 };
 
 }  // namespace lorenz95

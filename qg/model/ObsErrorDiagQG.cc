@@ -1,6 +1,6 @@
 /*
  * (C) Copyright 2025 UCAR.
- * 
+ *
  * This software is licensed under the terms of the Apache Licence Version 2.0
  * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
  */
@@ -9,19 +9,26 @@
 
 #include "model/ObsErrorDiagQG.h"
 
+#include "eckit/config/Configuration.h"
+
 #include "oops/util/missingValues.h"
+
+#include "model/GomQG.h"
+#include "model/ObsDiagsQG.h"
 
 namespace qg {
 
 ObsErrorDiagQG::ObsErrorDiagQG(const eckit::Configuration & conf, const ObsSpaceQG & ot)
-                                        : stddev_(ot, "ObsError"), inverseVariance_(ot, ""),
-                                          pert_(conf.getDouble("obs perturbations amplitude", 1.0))
-  {
-    inverseVariance_ = stddev_;
-    inverseVariance_ *= stddev_;
-    inverseVariance_.invert();
-    oops::Log::trace() << this->classname() << " constructed" << std::endl;
-  }
+  : stddev_(ot, conf.getString("initial obs error group", "ObsError")),
+    inverseVariance_(ot, ""), qcflags_(ot, noobsvars_, ""),
+    pert_(conf.getDouble("obs perturbations amplitude", 1.0))
+{
+  if (conf.has("initial qc group")) qcflags_.read(conf.getString("initial qc group"));
+  inverseVariance_ = stddev_;
+  inverseVariance_ *= stddev_;
+  inverseVariance_.invert();
+  oops::Log::trace() << this->classname() << " constructed" << std::endl;
+}
 
 void ObsErrorDiagQG::multiply(ObsVecQG & dy) const {
   dy /= inverseVariance_;
@@ -31,12 +38,14 @@ void ObsErrorDiagQG::inverseMultiply(ObsVecQG & dy) const {
   dy *= inverseVariance_;
 }
 
-void ObsErrorDiagQG::update(const ObsVecQG & obsError) {
-  stddev_ = obsError;
-  inverseVariance_ = stddev_;
-  inverseVariance_ *= stddev_;
-  inverseVariance_.invert();
-  oops::Log::trace() << this->classname() << " covariance updated " << stddev_.nobs() << std::endl;
+void ObsErrorDiagQG::preFilter(const eckit::Configuration & conf, const int) {
+  filterConf_ = conf.getSubConfiguration("obs filters");
+}
+
+void ObsErrorDiagQG::priorFilter(const GomQG & gv) {
+  if (filterConf_.getBool("save geovals", false)) {
+    gv.write(filterConf_);
+  }
 }
 
 void ObsErrorDiagQG::randomize(ObsVecQG & dy) const {
@@ -45,12 +54,15 @@ void ObsErrorDiagQG::randomize(ObsVecQG & dy) const {
   dy *= this->pert_;
 }
 
-void ObsErrorDiagQG::save(const std::string & name) const {
-  stddev_.save(name);
-}
-
 double ObsErrorDiagQG::getRMSE() const {
   return stddev_.rms();
+}
+
+void ObsErrorDiagQG::finalize() {
+  stddev_.mask(qcflags_);
+  inverseVariance_ = stddev_;
+  inverseVariance_ *= stddev_;
+  inverseVariance_.invert();
 }
 
 std::unique_ptr<ObsVecQG> ObsErrorDiagQG::getObsErrors() const {
@@ -59,6 +71,10 @@ std::unique_ptr<ObsVecQG> ObsErrorDiagQG::getObsErrors() const {
 
 std::unique_ptr<ObsVecQG> ObsErrorDiagQG::getInverseVariance() const {
   return std::make_unique<ObsVecQG>(inverseVariance_);
+}
+
+std::unique_ptr<ObsDataQG<int>> ObsErrorDiagQG::qcflags() const {
+  return std::make_unique<ObsDataQG<int>>(qcflags_);
 }
 
 void ObsErrorDiagQG::localize(ObsVecQG & locvector) const {

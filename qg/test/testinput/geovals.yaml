@@ -8,30 +8,31 @@ time window:
   end: 2010-01-02T03:00:00Z
 
 observations:
-- geovals:
-    filename: Data/truth.obs_12h.stream.gom
-  geovals test:
-    state variables: [x]
-    norm: 4493180139.175927
-  obs space:
-    obsdatain:
-      obsfile: Data/truth.obs_12h.nc
-    obs type: Stream
-- geovals:
-    filename: Data/truth.obs_12h.wind.gom
-  geovals test:
-    state variables: [u, v]
-    norm: 684.4336900148974
-  obs space:
-    obsdatain:
-      obsfile: Data/truth.obs_12h.nc
-    obs type: Wind
-- geovals:
-    filename: Data/truth.obs_12h.wspeed.gom
-  geovals test:
-    state variables: [u, v]
-    norm: 1239.39702544264
-  obs space:
-    obsdatain:
-      obsfile: Data/truth.obs_12h.nc
-    obs type: WSpeed
+  observers:
+  - geovals:
+      filename: Data/truth.obs_12h.stream.gom
+    geovals test:
+      state variables: [x]
+      norm: 4493180139.175927
+    obs space:
+      obsdatain:
+        obsfile: Data/truth.obs_12h.nc
+      obs type: Stream
+  - geovals:
+      filename: Data/truth.obs_12h.wind.gom
+    geovals test:
+      state variables: [u, v]
+      norm: 684.4336900148974
+    obs space:
+      obsdatain:
+        obsfile: Data/truth.obs_12h.nc
+      obs type: Wind
+  - geovals:
+      filename: Data/truth.obs_12h.wspeed.gom
+    geovals test:
+      state variables: [u, v]
+      norm: 1239.39702544264
+    obs space:
+      obsdatain:
+        obsfile: Data/truth.obs_12h.nc
+      obs type: WSpeed

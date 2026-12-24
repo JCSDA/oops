@@ -3,42 +3,43 @@ time window:
   end: 2010-01-02T03:00:00Z
 
 observations:
-- obs error:
-    covariance model: diagonal
-  obs space:
-    obsdatain:
-      obsfile: Data/truth.obs_12h.nc
-    obs type: Stream
-  obs iterator test:
-    tolerance: 1.0e-6
-    reference nlocs: 300
-    lon1: -29.87208056
-    lat1: 76.72570167
-    lon2: 178.9865309
-    lat2: 71.67392204
-- obs error:
-    covariance model: diagonal
-  obs space:
-    obsdatain:
-      obsfile: Data/truth.obs_12h.nc
-    obs type: Wind
-  obs iterator test:
-    tolerance: 1.0e-6
-    reference nlocs: 80
-    lon1: -120.4724902
-    lat1: 20.26673943
-    lon2: 54.82759614
-    lat2: 66.3060667
-- obs error:
-    covariance model: diagonal
-  obs space:
-    obsdatain:
-      obsfile: Data/truth.obs_12h.nc
-    obs type: WSpeed
-  obs iterator test:
-    tolerance: 1.0e-6
-    reference nlocs: 300
-    lon1: -96.12926158
-    lat1: 20.50059286
-    lon2: 78.26097672
-    lat2: 25.46446929
+  observers:
+  - obs error:
+      covariance model: diagonal
+    obs space:
+      obsdatain:
+        obsfile: Data/truth.obs_12h.nc
+      obs type: Stream
+    obs iterator test:
+      tolerance: 1.0e-6
+      reference nlocs: 300
+      lon1: -29.87208056
+      lat1: 76.72570167
+      lon2: 178.9865309
+      lat2: 71.67392204
+  - obs error:
+      covariance model: diagonal
+    obs space:
+      obsdatain:
+        obsfile: Data/truth.obs_12h.nc
+      obs type: Wind
+    obs iterator test:
+      tolerance: 1.0e-6
+      reference nlocs: 80
+      lon1: -120.4724902
+      lat1: 20.26673943
+      lon2: 54.82759614
+      lat2: 66.3060667
+  - obs error:
+      covariance model: diagonal
+    obs space:
+      obsdatain:
+        obsfile: Data/truth.obs_12h.nc
+      obs type: WSpeed
+    obs iterator test:
+      tolerance: 1.0e-6
+      reference nlocs: 300
+      lon1: -96.12926158
+      lat1: 20.50059286
+      lon2: 78.26097672
+      lat2: 25.46446929

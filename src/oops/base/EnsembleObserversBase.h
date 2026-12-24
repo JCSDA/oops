@@ -287,7 +287,8 @@ void EnsembleObserversBase<MODEL, OBS>::computeHofX4D(
   model.forecast(init_xx, moderr, flength, post);
 
   // compute nonlinear H(x)
-  hofx.finalize(yy, qcflags);
+  hofx.finalize(yy);
+  qcflags = R.qcflags();
 }
 
 // -----------------------------------------------------------------------------

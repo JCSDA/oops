@@ -68,7 +68,7 @@ class Observers {
                   PostProc_ &, const eckit::Configuration & = eckit::LocalConfiguration());
 
 /// \brief Computes H(x) from the filled in GeoVaLs
-  void finalize(Observations_ &, std::vector<ObsDataInt_> &);
+  void finalize(Observations_ &);
 
   void resetObsPert(const Geometry_ &, std::vector<std::unique_ptr<ObsOperatorBase_>>,
                     const std::shared_ptr<GetValueTLADs_> &, const Variables &,
@@ -118,11 +118,11 @@ void Observers<MODEL, OBS>::initialize(const Geometry_ & geom, ObsAuxCtrls_ & ob
 // -----------------------------------------------------------------------------
 
 template <typename MODEL, typename OBS>
-void Observers<MODEL, OBS>::finalize(Observations_ & yobs, std::vector<ObsDataInt_> & qcflags) {
+void Observers<MODEL, OBS>::finalize(Observations_ & yobs) {
   oops::Log::trace() << "Observers<MODEL, OBS>::finalize start" << std::endl;
 
   for (size_t jj = 0; jj < observers_.size(); ++jj) {
-    observers_[jj]->finalize(yobs[jj], qcflags[jj]);
+    observers_[jj]->finalize(yobs[jj]);
   }
 
   oops::Log::trace() << "Observers<MODEL, OBS>::finalize done" << std::endl;

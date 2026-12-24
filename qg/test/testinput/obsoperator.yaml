@@ -3,47 +3,48 @@ time window:
   end: 2010-01-02T03:00:00Z
 
 observations:
-- obs error:
-    covariance model: diagonal
-  geovals:
-    filename: Data/truth.obs_12h.stream.gom
-  obs space:
-    obsdatain:
-      obsfile: Data/truth.obs_12h.nc
-    obs type: Stream
-  obs operator:
-    obs type: Stream
-  obs bias:
-    stream: -10.0
-    covariance:
-      stream: 2.0e7
-  rms ref: 198185200.83978873
-  tolerance: 1.0e-8
-- obs error:
-    covariance model: diagonal
-  geovals:
-    filename: Data/truth.obs_12h.wind.gom
-  obs space:
-    obsdatain:
-      obsfile: Data/truth.obs_12h.nc
-    obs type: Wind
-  obs operator:
-    obs type: Wind
-  obs bias:
-    uwind: 10.0
-    covariance:
-      uwind: 15.0
-  rms ref: 39.31146727766393
-  tolerance: 1.0e-8
-- obs error:
-    covariance model: diagonal
-  geovals:
-    filename: Data/truth.obs_12h.wspeed.gom
-  obs space:
-    obsdatain:
-      obsfile: Data/truth.obs_12h.nc
-    obs type: WSpeed
-  obs operator:
-    obs type: WSpeed
-  rms ref: 55.638029205113924
-  tolerance: 1.0e-8
+  observers:
+  - obs error:
+      covariance model: diagonal
+    geovals:
+      filename: Data/truth.obs_12h.stream.gom
+    obs space:
+      obsdatain:
+        obsfile: Data/truth.obs_12h.nc
+      obs type: Stream
+    obs operator:
+      obs type: Stream
+    obs bias:
+      stream: -10.0
+      covariance:
+        stream: 2.0e7
+    rms ref: 198185200.83978873
+    tolerance: 1.0e-8
+  - obs error:
+      covariance model: diagonal
+    geovals:
+      filename: Data/truth.obs_12h.wind.gom
+    obs space:
+      obsdatain:
+        obsfile: Data/truth.obs_12h.nc
+      obs type: Wind
+    obs operator:
+      obs type: Wind
+    obs bias:
+      uwind: 10.0
+      covariance:
+        uwind: 15.0
+    rms ref: 39.31146727766393
+    tolerance: 1.0e-8
+  - obs error:
+      covariance model: diagonal
+    geovals:
+      filename: Data/truth.obs_12h.wspeed.gom
+    obs space:
+      obsdatain:
+        obsfile: Data/truth.obs_12h.nc
+      obs type: WSpeed
+    obs operator:
+      obs type: WSpeed
+    rms ref: 55.638029205113924
+    tolerance: 1.0e-8

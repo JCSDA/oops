@@ -27,7 +27,6 @@ class ObsBiasCovariance;
 class ObsBiasPreconditioner;
 class ObsDiagsQG;
 class ObsErrorDiagQG;
-class ObsFilter;
 
 class GomQG;
 class LocationsQG;
@@ -49,7 +48,6 @@ struct QgObsTraits {
 
   typedef qg::ObsDiagsQG            ObsDiagnostics;
   typedef qg::ObsErrorDiagQG        ObsError;
-  typedef qg::ObsFilter             ObsFilter;
 
   typedef qg::GomQG                 GeoVaLs;
   typedef qg::LocationsQG           SampledLocations;

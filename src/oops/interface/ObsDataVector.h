@@ -11,6 +11,7 @@
 #include <memory>
 #include <ostream>
 #include <string>
+#include <utility>
 
 #include "oops/base/ObsVariables.h"
 #include "oops/base/ObsVector.h"
@@ -48,6 +49,12 @@ ObsDataVector<OBS, DATATYPE>::ObsDataVector(ObsVector<OBS> & other): data_() {
   util::Timer timer(classname(), "ObsDataVector");
   data_.reset(new ObsDataVec_(other.obsvector()));
   Log::trace() << "ObsDataVector<OBS, DATATYPE>::ObsDataVector done" << std::endl;
+}
+// -----------------------------------------------------------------------------
+template <typename OBS, typename DATATYPE>
+ObsDataVector<OBS, DATATYPE>::ObsDataVector(std::unique_ptr<ObsDataVec_> data)
+  : data_(std::move(data)) {
+  Log::trace() << "ObsDataVector<OBS, DATATYPE>::ObsDataVector" << std::endl;
 }
 // -----------------------------------------------------------------------------
 template <typename OBS, typename DATATYPE>

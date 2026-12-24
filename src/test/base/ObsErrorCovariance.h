@@ -112,8 +112,8 @@ template <typename OBS> void testMultiplies() {
     // RMSE should be equal to the rms that was read from the file
     EXPECT(oops::is_close(R.getRMSE(), obserr.rms(), RMSE_tolerance));
 
-    // update/finalize R from dy_update (((after qc)))
-    R.update(obserr);
+    // finalize R as would be done after QC
+    R.finalize();
 
     // create random vector dy and its copies dy1, dy2
     ObsVector_ dy(*obspace, "");
@@ -139,8 +139,7 @@ template <typename OBS> void testMultiplies() {
 }
 
 // -----------------------------------------------------------------------------
-/// Tests that the methods obserrors(), inverseVariance update() and save()
-/// do what is expected.
+/// Tests that the methods obserrors() and inverseVariance() do what is expected.
 template <typename OBS> void testAccessors() {
   typedef ObsTestsFixture<OBS>                 Test_;
   typedef oops::ObsError<OBS>                  Covar_;
@@ -165,16 +164,6 @@ template <typename OBS> void testAccessors() {
     dy *= dy;
     dy.invert();
     EXPECT(oops::is_close(dy.rms(), dy1.rms(), RMSE_tolerance));
-
-    dy.ones();
-    R.update(dy);
-    oops::Log::info() << "R filled with ones: " << R.obserrors() << std::endl;
-    EXPECT(oops::is_close(R.obserrors().rms(), R.inverseVariance().rms(), RMSE_tolerance));
-    EXPECT(oops::is_close(R.obserrors().rms(), dy.rms(), RMSE_tolerance));
-
-    R.save("Ones");
-    ObsVector_ testOnes(*obspace, "Ones");
-    EXPECT(oops::is_close(dy.rms(), testOnes.rms(), RMSE_tolerance));
   }
 }
 

@@ -30,7 +30,7 @@ observations:
         obs density: 100
         obs error: 4.0e6
         obs period: PT3H
-    obs filtering:
+    obs filters:
       save geovals: true
       filename: Data/truth_5level_pert.obs_12h.stream.gom
   - obs operator:
@@ -47,7 +47,7 @@ observations:
         obs density: 100
         obs error: 6.0
         obs period: PT6H
-    obs filtering:
+    obs filters:
       save geovals: true
       filename: Data/truth_5level_pert.obs_12h.wind.gom
   - obs operator:
@@ -64,7 +64,7 @@ observations:
         obs density: 100
         obs error: 12.0
         obs period: PT6H
-    obs filtering:
+    obs filters:
       save geovals: true
       filename: Data/truth_5level_pert.obs_12h.wspeed.gom
 make obs: true

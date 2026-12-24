@@ -22,7 +22,6 @@
 #include "oops/base/ObsSpaces.h"
 #include "oops/base/PostProcessor.h"
 #include "oops/base/State.h"
-#include "oops/interface/ObsDataVector.h"
 #include "oops/mpi/mpi.h"
 #include "oops/runs/Application.h"
 #include "oops/util/DateTime.h"
@@ -39,7 +38,6 @@ template <typename MODEL, typename OBS> class HofX3D : public Application {
   typedef Geometry<MODEL>            Geometry_;
   typedef ObsAuxControls<OBS>        ObsAux_;
   typedef Observations<OBS>          Observations_;
-  typedef ObsDataVector<OBS, int>    ObsDataInt_;
   typedef ObsErrors<OBS>             ObsErrors_;
   typedef Observers<MODEL, OBS>      Observers_;
   typedef ObsSpace<OBS>              ObsSpace_;
@@ -94,12 +92,7 @@ template <typename MODEL, typename OBS> class HofX3D : public Application {
 
 //  Get observations from observer
     Observations_ hofx(obspaces);
-    std::vector<ObsDataInt_> qcflags;
-    for (const std::shared_ptr<ObsSpace_> & obspace : obspaces) {
-      ObsDataInt_ qc(*obspace, obspace->obsvariables());
-      qcflags.push_back(qc);
-    }
-    hop.finalize(hofx, qcflags);
+    hop.finalize(hofx);
     Log::info() << "H(x): " << hofx.info("H(x): ") << std::endl;
     Log::test() << "H(x): " << hofx << std::endl << "End H(x)" << std::endl;
 

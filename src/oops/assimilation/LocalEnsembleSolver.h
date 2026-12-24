@@ -256,8 +256,11 @@ LocalEnsembleSolver<MODEL, OBS>::LocalEnsembleSolver(ObsSpaces_ & obspaces,
   }
   Observations_ yobs(obspaces_, "ObsValue");
   omb_ = yobs - ybmean_;
-  R_.reset(new ObsErrors_(this->obspaces_));
-  R_->read("EffectiveError0");
+  // Obs errors after QC were saved by the observer run as EffectiveError0
+  eckit::LocalConfiguration rconf;
+  rconf.set("initial obs error group", "EffectiveError0");
+  R_.reset(new ObsErrors_(this->obspaces_, rconf));
+  R_->finalize();
   invVarR_ = std::make_unique<Departures_>(R_->inverseVariance());
   // Also exclude any observations with missing departures/H(x) values
   invVarR_->mask(omb_);

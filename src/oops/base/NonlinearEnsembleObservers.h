@@ -73,8 +73,13 @@ void NonlinearEnsembleObservers<MODEL, OBS>::computeHofX(const StateSet_ & ens_x
   ObsEnsemble_ obsens(this->obspaces_, this->nens_);
   Observations_ y_mean_xb(this->obspaces_);
 
-  // Initialize R_ anew for each iteration
-  this->R_.reset(new ObsErrors_(this->obspaces_));
+  // Initialize R_ anew for each iteration, starting from the QC of the first iteration
+  eckit::LocalConfiguration rconf;
+  if (iteration > 0) {
+    rconf.set("initial obs error group", "EffectiveError0");
+    rconf.set("initial qc group", "EffectiveQC0");
+  }
+  this->R_.reset(new ObsErrors_(this->obspaces_, rconf));
 
   // compute and save H(x) for the mean state
   std::vector<util::DateTime> times = xxmean.times();
@@ -96,10 +101,6 @@ void NonlinearEnsembleObservers<MODEL, OBS>::computeHofX(const StateSet_ & ens_x
   config.set("save obs errors", true);
   config.set("save obs bias", true);
   config.set("iteration", std::to_string(iteration));
-  if (iteration > 0) {
-    config.set("initial obs error group", "EffectiveError0");
-    config.set("initial qc group", "EffectiveQC0");
-  }
 
   this->computeHofX4D(config, xxmean, y_mean_xb, flength, default_tstep, obsaux0, moderr0,
                       *this->R_, this->qcflags_);
@@ -119,13 +120,13 @@ void NonlinearEnsembleObservers<MODEL, OBS>::computeHofX(const StateSet_ & ens_x
   config.set("save obs bias", false);
 
   // use temporary objects for QC flags and obs errors for ensemble members
-  // to avoid overwriting the ones from the H(mean(Xb)) calculation
+  // to avoid overwriting the ones from the H(mean(Xb)) calculation. R (which holds
+  // the QC) is created anew for each H(x) so that QC does not accumulate across members.
   std::vector<ObsDataInt_> qcflags;
   for (const std::shared_ptr<ObsSpace_> & obspace : this->obspaces_) {
     ObsDataInt_ flags(*obspace, obspace->obsvariables());
     qcflags.push_back(flags);
   }
-  ObsErrors_ Rmat(this->obspaces_);
 
   // modulation infrastructure (only used when this->modulated_ is true)
   Increment4D_ dx(this->geometry_, this->modulated_ ? this->incvars_ : ens_xx.variables(),
@@ -155,6 +156,7 @@ void NonlinearEnsembleObservers<MODEL, OBS>::computeHofX(const StateSet_ & ens_x
       member_xx(it, 0) = ens_xx(it, jj);
     }
 
+    ObsErrors_ Rmat(this->obspaces_, rconf);
     this->computeHofX4D(config, member_xx, obsens[jj], flength, default_tstep,
                         obsaux, moderr, Rmat, qcflags);
     Log::test() << "H(x) for member " << jj+1 << ":" << std::endl << obsens[jj] << std::endl;
@@ -175,8 +177,9 @@ void NonlinearEnsembleObservers<MODEL, OBS>::computeHofX(const StateSet_ & ens_x
           tmpState[it] += (*Ztmp)(it, ieig);
         }
 
+        ObsErrors_ Rmod(this->obspaces_, rconf);
         this->computeHofX4D(config, tmpState, tmpObs, flength, default_tstep, obsaux, moderr,
-                            Rmat, qcflags);
+                            Rmod, qcflags);
         // mask H(x) ensemble perturbations - i.e. make sure that obs that have
         // failed QC on one ensemble member fail for all
         Departures_ tmpDep = tmpObs - y_mean_xb;

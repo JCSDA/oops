@@ -331,7 +331,6 @@ list(
   oops/interface/ObsDataVector_head.h
   oops/interface/ObsDiagnostics.h
   oops/interface/ObsError.h
-  oops/interface/ObsFilter.h
   oops/interface/ObsLocalization.h
   oops/interface/ObsOperator.h
   oops/interface/ObsSpace.h
